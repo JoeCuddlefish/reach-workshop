@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {

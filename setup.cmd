@@ -1,5 +1,5 @@
 @echo off
-rem Checks what Reach Workshop needs and gets what is missing. Options: --check, --yes
+rem Checks what Reach Workshop needs, gets what is missing, and updates it. Options: --check, --yes
 python -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
 if errorlevel 1 (
   echo Reach Workshop needs Python 3.10 or newer, and it was not found.
@@ -7,7 +7,5 @@ if errorlevel 1 (
   if "%~1"=="" pause
   exit /b 1
 )
-python "%~dp0tools\setup.py" %*
-set "result=%errorlevel%"
-if "%~1"=="" pause
-exit /b %result%
+rem An update can replace this file while it runs, and Windows reads it line by line. So everything from here is one line.
+python "%~dp0tools\setup.py" %* && ((if "%~1"=="" pause) & exit /b 0) || ((if "%~1"=="" pause) & exit /b 1)

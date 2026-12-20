@@ -235,6 +235,7 @@ Python standard library only; stdio JSON-RPC. Every tool that changes or renames
 ## Setup and guides
 
 - `setup.cmd`: checks what's on the PC, then downloads or installs what's missing after asking once. `--check` changes nothing.
+  It also updates Reach Workshop to the newest release: backs up what it replaces, and puts everything back if it can't finish.
   Downloaded programs are checked against a known SHA-256.
 - MCC is found in any Steam library, or in the Xbox app's folder on any drive.
 - [AGENTS.md](AGENTS.md): where an AI starts. [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs): the script reference it looks things up in.

@@ -2,7 +2,7 @@
 
 Most people only need `setup.cmd`: double-click it, and press Enter when it asks. This page is for the rest.
 
-`setup.cmd --check` shows what's ready and changes nothing. Running setup again is always fine.
+`setup.cmd --check` shows what's ready and whether there's a newer version, and changes nothing. Running setup again is always fine.
 
 ## What setup gets
 
@@ -74,7 +74,14 @@ Set these as environment variables if the defaults don't suit you.
 
 ## Updating
 
-Extract the new version over the old folder and run `setup.cmd` again. Your `workspace` and `backups` folders stay as they are.
+Double-click `setup.cmd` and press Enter when it offers the new version. It downloads the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases),
+replaces Reach Workshop's own files, and updates the VS Code extension and the script reference. Then reload VS Code and start a new AI chat.
+
+- Your gametypes, scripts, `workspace` and `backups` stay as they are. Files it replaces are copied to `backups` first, in case you had changed one.
+- If the update can't finish, everything is put back.
+- In a Git copy, it leaves the files alone: use `git pull`, then run setup.
+- **From 0.3.0 or older**, do it by hand once, because those versions can't update themselves: extract the new version over the old folder, then run
+  `setup.cmd`.
 
 ## Without AI or VS Code
 

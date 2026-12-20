@@ -40,6 +40,8 @@ Building maps is only in the AI tools for now; the extension shows what's on a m
 2. Double-click **`setup.cmd`** in that folder. It shows what's ready and what's missing, and asks once before downloading anything.
 3. Open the folder in your AI app or in VS Code.
 
+**To update later,** double-click `setup.cmd` again. It offers the new version when there is one, and your own files stay.
+
 Other AI apps, doing it by hand, and fixes for common problems: **[docs/setup.md](docs/setup.md)**.
 
 ## Use it

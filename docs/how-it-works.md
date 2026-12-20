@@ -77,6 +77,7 @@ They work on copies in a temp folder, and need MCC and what setup downloads. The
 | Run | What it checks |
 |---|---|
 | `python tools\tests\test_maps.py` | Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, and each map tool works |
+| `python tools\tests\test_setup.py` | Updating with `setup.cmd`: what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
 | `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |
 | `node vscode\reach-workshop\test\unit.js` | The extension's own parts, against the real server |
 | `node vscode\reach-workshop\test\run-integration.js` | The extension inside a separate, throwaway VS Code |
