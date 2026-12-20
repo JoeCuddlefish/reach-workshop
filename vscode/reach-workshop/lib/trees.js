@@ -239,9 +239,9 @@ class ProjectsProvider extends BaseProvider {
     return it;
   }
 
-  /** Megalo scripts in the workspace (.megalo, .mgl, .rvt, and .lua files that contain Megalo) without a project. */
+  /** Megalo scripts in the workspace (.megalo, .rvt, and .lua files that contain Megalo) without a project. */
   async unlinkedScripts(linked) {
-    const uris = await vscode.workspace.findFiles("**/*.{megalo,mgl,rvt,lua}", excludeGlob(), 2000);
+    const uris = await vscode.workspace.findFiles("**/*.{megalo,rvt,lua}", excludeGlob(), 2000);
     const out = [];
     for (const u of uris) {
       const f = u.fsPath;

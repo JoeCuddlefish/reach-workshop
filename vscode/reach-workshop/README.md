@@ -7,7 +7,7 @@ Hot reload is for **offline play with Easy Anti-Cheat off**. It only writes a fi
 ## What it does
 
 - **Reach sidebar**
-  - **Projects**: your gametype projects and Megalo scripts (`.megalo`, `.mgl`, `.rvt`, and `.lua` files that contain Megalo), in the folders they're in on your PC. A project shows where its script is, because its gametype is usually in MCC's folder.
+  - **Projects**: your gametype projects and Megalo scripts (`.megalo`, `.rvt`, and `.lua` files that contain Megalo), in the folders they're in on your PC. A project shows where its script is, because its gametype is usually in MCC's folder.
     - **Projects** have a blue icon, and Build and Build + Hot Reload buttons. Open one for its script, settings and gametype. Scripts that aren't in a project yet have a Link button.
     - Folders start closed unless a project is right inside them, so archives stay out of the way. What you open or close is remembered. Right-click a folder for **Hide Folder**: it moves to **Hidden folders** at the bottom, and nothing in it is changed.
     - The **search** button narrows the list by name or folder as you type, hidden folders included.
@@ -45,7 +45,7 @@ Hot reload is for **offline play with Easy Anti-Cheat off**. It only writes a fi
 
 ## Projects
 
-New here? Run **Reach: Get Started** (or open it from the **…** menu of the Projects view) for a short guide.
+New here? A short guide opens with VS Code until you have a project. To see it again, run **Reach: Get Started** (or open it from the **…** menu of the Projects view).
 
 **New Project from Gametype…** (on any gametype, or in the Projects view) creates a folder:
 

@@ -99,6 +99,8 @@ class App {
           })
           .sort((a, b) => (a.project ? a.project.name : a.file).localeCompare(b.project ? b.project.name : b.file));
       })();
+      // The guide checks off its "link a script" step by this.
+      this._projects.then((found) => vscode.commands.executeCommand("setContext", "reachWorkshop.hasProject", found.some((p) => p.project)));
     }
     return this._projects;
   }
@@ -1425,7 +1427,7 @@ function activate(context) {
   };
   fileWatcher.onDidCreate(onFiles);
   fileWatcher.onDidDelete(onFiles);
-  const scriptWatcher = vscode.workspace.createFileSystemWatcher("**/*.{megalo,mgl,rvt,lua}");
+  const scriptWatcher = vscode.workspace.createFileSystemWatcher("**/*.{megalo,rvt,lua}");
   scriptWatcher.onDidCreate(() => projectsView.refresh());
   scriptWatcher.onDidDelete(() => projectsView.refresh());
   context.subscriptions.push(projectWatcher, fileWatcher, scriptWatcher);
@@ -1461,6 +1463,19 @@ function activate(context) {
     }),
   );
   offerLinksSoon();
+
+  // For the guide's first step. (VS Code doesn't always check a step off for a folder that was open already.)
+  const hasFolder = () => vscode.commands.executeCommand("setContext", "reachWorkshop.hasFolder", !!(vscode.workspace.workspaceFolders || []).length);
+  hasFolder();
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(hasFolder));
+  // Until the open folders have a project, VS Code opens with the sidebar and the guide.
+  const firstRun = async () => {
+    if (context.extensionMode === vscode.ExtensionMode.Test) return;
+    if ((await app.findProjects()).some((p) => p.project)) return;
+    await vscode.commands.executeCommand("workbench.view.extension.reachWorkshop");
+    await vscode.commands.executeCommand("reachWorkshop.getStarted");
+  };
+  setTimeout(() => firstRun().catch((e) => app.log.warn(`Opening the guide: ${errorText(e)}`)), 1500);
 
   updateStatusBar(app);
   if (app.toolsFolder()) {

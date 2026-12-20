@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -47,8 +47,7 @@
           "megalo"
         ],
         "extensions": [
-          ".megalo",
-          ".mgl"
+          ".megalo"
         ],
         "configuration": "./language-configuration.json"
       },
@@ -130,12 +129,13 @@
           {
             "id": "folder",
             "title": "Add your scripts' folder",
-            "description": "Pick the folder your scripts are in, or an empty one to start in.\n[Add Folder](command:reachWorkshop.addWorkspaceFolder)",
+            "description": "Pick the folder your scripts are in, or an empty one to start in. Already in the Projects list? Skip to the next step.\n[Add Folder](command:reachWorkshop.addWorkspaceFolder)",
             "media": {
               "markdown": "media/walkthrough/folder.md"
             },
             "completionEvents": [
-              "onCommand:reachWorkshop.addWorkspaceFolder"
+              "onCommand:reachWorkshop.addWorkspaceFolder",
+              "onContext:reachWorkshop.hasFolder"
             ]
           },
           {
@@ -148,7 +148,8 @@
             "completionEvents": [
               "onCommand:reachWorkshop.linkScript",
               "onCommand:reachWorkshop.linkScriptToNew",
-              "onCommand:reachWorkshop.newProject"
+              "onCommand:reachWorkshop.newProject",
+              "onContext:reachWorkshop.hasProject"
             ]
           },
           {
