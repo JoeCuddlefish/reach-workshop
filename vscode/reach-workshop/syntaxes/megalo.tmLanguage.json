@@ -1,0 +1,107 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Megalo",
+  "scopeName": "source.megalo",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#events" },
+    { "include": "#declarations" },
+    { "include": "#function-definition" },
+    { "include": "#loops" },
+    { "include": "#keywords" },
+    { "include": "#numbers" },
+    { "include": "#builtins" },
+    { "include": "#calls" },
+    { "include": "#members" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.block.megalo", "begin": "--\\[(=*)\\[", "end": "\\]\\1\\]" },
+        { "name": "comment.line.double-dash.megalo", "match": "--.*$" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.megalo",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "name": "constant.character.escape.megalo", "match": "\\\\." }, { "name": "constant.other.placeholder.megalo", "match": "%[-+ #0]*\\d*(?:\\.\\d+)?[a-zA-Z%]" }]
+        },
+        {
+          "name": "string.quoted.single.megalo",
+          "begin": "'",
+          "end": "'",
+          "patterns": [{ "name": "constant.character.escape.megalo", "match": "\\\\." }, { "name": "constant.other.placeholder.megalo", "match": "%[-+ #0]*\\d*(?:\\.\\d+)?[a-zA-Z%]" }]
+        },
+        { "name": "string.quoted.other.megalo", "begin": "`", "end": "`" }
+      ]
+    },
+    "events": {
+      "match": "^\\s*(on)\\s+(init|local init|host migration|double host migration|object death|local|pregame)\\s*(:)",
+      "captures": { "1": { "name": "keyword.control.megalo" }, "2": { "name": "entity.name.section.megalo" }, "3": { "name": "punctuation.separator.megalo" } }
+    },
+    "declarations": {
+      "patterns": [
+        { "match": "\\b(declare|alias|enum)\\b", "name": "storage.modifier.megalo" },
+        {
+          "match": "\\b(with)\\s+(network)\\s+(priority)\\s+(low|high|local)\\b",
+          "captures": { "1": { "name": "storage.modifier.megalo" }, "2": { "name": "storage.modifier.megalo" }, "3": { "name": "storage.modifier.megalo" }, "4": { "name": "constant.language.megalo" } }
+        }
+      ]
+    },
+    "function-definition": {
+      "match": "\\b(function)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": { "1": { "name": "storage.type.function.megalo" }, "2": { "name": "entity.name.function.megalo" } }
+    },
+    "loops": {
+      "match": "\\b(for)\\s+(each)\\s+(player|object|team)\\b(?:\\s+(randomly))?(?:\\s+(with)\\s+(label))?",
+      "captures": {
+        "1": { "name": "keyword.control.megalo" },
+        "2": { "name": "keyword.control.megalo" },
+        "3": { "name": "storage.type.megalo" },
+        "4": { "name": "keyword.control.megalo" },
+        "5": { "name": "keyword.control.megalo" },
+        "6": { "name": "keyword.control.megalo" }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        { "match": "\\b(if|then|altif|alt|elseif|else|end|do|for|each|break)\\b", "name": "keyword.control.megalo" },
+        { "match": "\\b(and|or|not)\\b", "name": "keyword.operator.logical.megalo" }
+      ]
+    },
+    "numbers": {
+      "match": "(?<![\\w.])-?\\d+(?:\\.\\d+)?\\b",
+      "name": "constant.numeric.megalo"
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "match": "\\b(global|temporaries|current_player|current_object|current_team|killed_object|killer_object|killer_player|hud_player|hud_target_player|hud_target_object|object_death_damage_type|unk_14_team|unk_15_team|no_player|no_object|no_team|neutral_team|all_players|no_widget|game)\\b",
+          "name": "variable.language.megalo"
+        },
+        { "match": "\\b(team)\\[", "captures": { "1": { "name": "variable.language.megalo" } } },
+        { "match": "(?<=\\.)(number|object|player|team|timer)(?=\\s*\\[)", "name": "storage.type.megalo" },
+        { "match": "\\b(none|true|false)\\b", "name": "constant.language.megalo" }
+      ]
+    },
+    "calls": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": { "1": { "name": "entity.name.function.megalo" } }
+    },
+    "members": {
+      "match": "(?<=\\.)([A-Za-z_][A-Za-z0-9_]*)",
+      "name": "variable.other.member.megalo"
+    },
+    "operators": {
+      "patterns": [
+        { "match": "(\\+=|-=|\\*=|/=|%=|<<=|>>=|&=|\\|=|\\^=|~=|==|!=|<=|>=|<|>|=)", "name": "keyword.operator.megalo" },
+        { "match": "[+\\-*/%]", "name": "keyword.operator.arithmetic.megalo" }
+      ]
+    }
+  }
+}

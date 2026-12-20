@@ -1,0 +1,96 @@
+# Notes for AI agents: Halo: Reach maps and gametypes
+
+What went wrong while building these with AI, and what fixed it. Start with [AGENTS.md](../AGENTS.md); read this before making a map or
+gametype. Last updated
+2026-12-19, with Halo Map Studio 1.8.0 and RVT 2.3.4.
+
+## Ground rules
+
+- Offline only, with Easy Anti-Cheat off.
+- Work on files. Don't read or write MCC's memory unless the user asks for that themselves.
+- **The user defines the requirements.** A map loads with anything on it. Whether a gametype works there depends on that gametype: which
+  labels it looks for, what the spawn sequences mean, which teams and zones it expects. Ask, or read the script. Don't carry one
+  gametype's rules over to another.
+- Keep a test map to the smallest thing that tests the mode.
+- You can't play the result. Say it is untested until someone has tried it in MCC.
+
+## Make a map to test a gametype
+
+1. **Find out what the gametype needs.** Ask the user. If they don't know, `rvt_variant_info` lists its Forge labels and
+   `rvt_decompile` shows what the script does with each one. Useful searches: `with label`, `spawn_sequence`, `team`, `shape`.
+2. **Look at a map that already works with it**, if there is one: `map_info` with `where: {label: …}` shows how its objects are set up.
+3. `map_new` with a base map's name for an empty map. Use `location: built_in`, so it shows up after refreshing the menu.
+4. `map_edit` to add everything in one call. Leave `z` out to put an object on the ground. An empty map has no spawn points: add some
+   (`spawning_respawn`).
+5. `map_check` against the gametype, then `map_picture`, and look at the picture.
+6. Tell the user what to do in the game, and what should happen.
+
+For many objects, write the changes to a JSON file with a script and pass `changes_file`.
+
+### Things to know
+
+- Forge World has water, cliffs and a ceiling. "On the ground" means the first surface below the starting height, which can be a roof or
+  the bottom of a lake. Always check the picture.
+- `map_picture` doesn't draw zones. Check their sizes in what `map_edit` returns.
+- Yaw 0 faces +x and yaw 90 faces +y. Distances are in world units. A shape's `top` and `bottom` are measured from the object.
+- Slot numbers change when objects are removed. Find objects again with `where`.
+- Two maps with the same title can be different versions with different slot numbers.
+
+## Make or change a gametype
+
+Use the `rvt_*` tools, not the file format. The compiler is the judge: compile, read the errors, fix, repeat.
+
+| What you see | What is happening | What to do |
+|---|---|---|
+| "Too many actions" for a script the user can compile. | RVT's "inline if-blocks" option changes the output, and theirs is set the other way. | Try the other `inline_ifs` value before shortening the script. |
+| A script won't compile into another gametype. | Widgets, traits and Forge labels are referred to by number and must already exist there. | Run `rvt_fit_script` first. |
+| Options, stats or labels vanished after changing settings. | Lists are replaced whole. | Send the complete list, not only the changed items. (Teams and loadouts are patched.) |
+| A string can't be removed. | Something still uses it. The gametype's own name is in the same table. | Change the lists that use it first. |
+| The Forge version doesn't match the normal one. | It can be meant to have its own script and settings. | Don't sync them. `rvt_make_forge_copy` is only a starting point. |
+
+`rvt_hot_reload` writes a file. The user then picks Hot Reload in MCC's pause menu.
+
+## How map files work
+
+For changing `mapfile.py`. Each of these was checked against about 100 real maps.
+
+- The game never leaves gaps in the list of objects. Close them after removing any.
+- Every object on them has its 2-bit flags set to 1. Halo Map Studio's source says the game won't spawn one that has 0 there, or that has
+  neither symmetry bit (placement bits 2 and 3).
+- Every object stores a type number (weapon, spawn point, teleporter…). It goes with the object's name, so `item_types` learns it from the
+  maps on the PC. Teleporters, weapons and named locations have extra fields that are only there for those types.
+- The file also counts the objects of each kind. The "maximum" stored with each count follows how many were placed; it isn't a limit.
+- Some maps that came with the game use an older list of objects (89 kinds on Forge World, against 145 in maps saved by MCC today). A
+  blank map made from one wouldn't know the newer items, so `map_new` picks the fullest one it finds.
+- Labels take up compressed text once there are 128 bytes of it or more.
+- Maps saved by old versions of the String Editor can have their end moved. They still read correctly.
+
+## Halo Map Studio traps
+
+The map tools only use it for names, ground height and pictures. If you script it directly:
+
+| What you see | What is happening | What to do |
+|---|---|---|
+| A label or zone size you set shows in its window, but isn't in the saved map. No error. | A bug in 1.8.0 on Reach maps: labels and shapes set by script are never written. | Use `map_edit`. |
+| New pieces have normal physics. | A script can't change physics. | Use `map_edit`. |
+| A load or move seems ignored, with the window open. | It is applied after the script returns. | Send it, then ask with `get` until the value is right. |
+| Saving fails with no window. | `--script` mode can't save Reach maps. | Use `map_edit`. |
+| A picture is missing spawns, hills and other markers. | They are hidden in `--script` mode. | Set `HMS_SHOW_MARKERS=1`. |
+| An object sinks or floats after `settle`. | The drop test is unreliable on terrain. | Look straight down and `place` something, then read its height. |
+| The file was saved under a different name. | `save as` drops the word "as" from the path, and repeated spaces become one. `screenshot` paths can't have spaces. | Work in a temp folder with plain names. |
+| `--dump-palette` fails for a map name. | It needs the full path to the `.map` file. | Give the full path. |
+
+## Other tools
+
+| Tool | Use it for | Limits |
+|---|---|---|
+| **[Mjolnir](https://github.com/Waffle1434/Mjolnir-Forge-Editor)** (Blender) | Building by hand: arrays, curves, prefabs. | Reads and writes MCC's memory during a live Forge session. It can't open `.mvar` files. Its own warning says it can crash MCC or corrupt a map. |
+| **Blender MCP servers** | Letting an AI control Blender. Not used here for now. | They know nothing about Halo; getting a Forge map in or out still goes through Mjolnir. [Blender's own](https://projects.blender.org/lab/blender_mcp) needs Blender 5.1 or newer; the [community one](https://github.com/ahujasid/mcp-for-blender) says 3.0 or newer. Both run AI-written code inside Blender. |
+| **[Foundry](https://github.com/ILoveAGoodCrisp/Foundry)** (Blender) | New levels, models and animations for the Halo Reach Editing Kit. | Not for Forge maps. Needs Blender 5.3 or newer and the Editing Kit. |
+
+## Tested in MCC
+
+- A map made from nothing with `map_new` and `map_edit` works in the game: King of the Hill played normally on it, so labels, zones, spawn points
+  and physics written this way are right (2026-12-19).
+- Not tried in the game yet: teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
+  separate decoders.

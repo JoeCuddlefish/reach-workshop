@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Settings form preview</title>
+<style>
+  /* Stand-ins for VS Code's Dark Modern theme variables. */
+  :root { --vscode-font-family: "Segoe UI", sans-serif; --vscode-font-size: 13px; --vscode-editor-font-family: Consolas, monospace;
+    --vscode-foreground: #cccccc; --vscode-editor-background: #1f1f1f; --vscode-sideBar-background: #181818; --vscode-panel-border: #2b2b2b;
+    --vscode-descriptionForeground: #9d9d9d; --vscode-list-hoverBackground: #2a2d2e; --vscode-list-activeSelectionBackground: #04395e; --vscode-list-activeSelectionForeground: #ffffff;
+    --vscode-button-background: #0078d4; --vscode-button-foreground: #ffffff; --vscode-button-hoverBackground: #026ec1; --vscode-button-secondaryBackground: #313131; --vscode-button-secondaryForeground: #cccccc; --vscode-button-secondaryHoverBackground: #3c3c3c;
+    --vscode-input-background: #313131; --vscode-input-foreground: #cccccc; --vscode-input-border: #3c3c3c; --vscode-dropdown-background: #313131; --vscode-dropdown-foreground: #cccccc; --vscode-focusBorder: #0078d4;
+    --vscode-textLink-foreground: #4daafc; --vscode-errorForeground: #f85149; --vscode-editorError-foreground: #f85149; --vscode-editorInfo-foreground: #3794ff; --vscode-inputValidation-errorBackground: #5a1d1d; --vscode-textBlockQuote-background: #2b2b2b; }
+</style>
+<link rel="stylesheet" href="../../media/settings-form.css">
+</head><body><div id="app"></div>
+<div id="log" style="position:fixed;bottom:0;right:0;max-width:40%;max-height:30%;overflow:auto;font:11px Consolas;background:#000c;color:#8f8;padding:4px;z-index:9"></div>
+<script src="data.js"></script>
+<script>
+  window.__sent = [];
+  let state = null;
+  window.acquireVsCodeApi = () => ({
+    getState: () => state, setState: (s) => { state = s; },
+    postMessage: (m) => {
+      window.__sent.push(m);
+      document.getElementById("log").textContent = JSON.stringify(m).slice(0, 300);
+      if (m.type === "ready") setTimeout(() => window.postMessage(window.__LOAD, "*"));
+      if (m.type === "set") {
+        const t = window.__LOAD.target; let o = t; const p = m.path;
+        for (let i = 0; i < p.length - 1; i++) { if (o[p[i]] == null || typeof o[p[i]] !== "object") o[p[i]] = typeof p[i + 1] === "number" ? [] : {}; o = o[p[i]]; }
+        o[p[p.length - 1]] = m.value;
+        setTimeout(() => window.postMessage({ type: "written", path: p, target: t, pending: window.__LOAD.mode === "gametype" ? true : undefined }, "*"));
+      }
+    },
+  });
+</script>
+<script src="../../media/settings-form.js"></script>
+</body></html>

@@ -1,0 +1,719 @@
+{
+  "name": "reach-workshop",
+  "displayName": "Reach Workshop",
+  "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
+  "version": "0.2.0",
+  "publisher": "joecuddlefish",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JoeCuddlefish/reach-workshop.git",
+    "directory": "vscode/reach-workshop"
+  },
+  "homepage": "https://github.com/JoeCuddlefish/reach-workshop#readme",
+  "bugs": {
+    "url": "https://github.com/JoeCuddlefish/reach-workshop/issues"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "halo",
+    "reach",
+    "megalo",
+    "gametype",
+    "mcc"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:**/*.reach.json",
+    "workspaceContains:**/*.bin",
+    "workspaceContains:**/*.megalo",
+    "onLanguage:lua",
+    "onLanguage:rvt",
+    "onCustomEditor:reachWorkshop.overviewEditor",
+    "onCustomEditor:reachWorkshop.overviewEditorBin"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "megalo",
+        "aliases": [
+          "Megalo",
+          "megalo"
+        ],
+        "extensions": [
+          ".megalo",
+          ".mgl"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "jsonc",
+        "filenamePatterns": [
+          "*.reach-settings.json"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "megalo",
+        "scopeName": "source.megalo",
+        "path": "./syntaxes/megalo.tmLanguage.json"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          "*.reach.json"
+        ],
+        "url": "./schemas/project.schema.json"
+      },
+      {
+        "fileMatch": [
+          "*.reach-settings.json"
+        ],
+        "url": "./schemas/settings.schema.json"
+      },
+      {
+        "fileMatch": "*.reach-playlist.json",
+        "url": "./schemas/reach-playlist.schema.json"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "reachWorkshop",
+          "title": "Reach Workshop",
+          "icon": "media/reach.svg"
+        }
+      ]
+    },
+    "views": {
+      "reachWorkshop": [
+        {
+          "id": "reachWorkshop.projects",
+          "name": "Projects"
+        },
+        {
+          "id": "reachWorkshop.gametypes",
+          "name": "Gametypes (.bin)"
+        },
+        {
+          "id": "reachWorkshop.maps",
+          "name": "Maps (.mvar)"
+        },
+        {
+          "id": "reachWorkshop.backups",
+          "name": "Backups",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "reachWorkshop.playlists",
+          "name": "Playlists",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "reachWorkshop.projects",
+        "contents": "A project ties a gametype to its script and settings files, so you can edit them here and build or hot reload with one click.\n[New Project from a Gametype](command:reachWorkshop.newProject)\nOr pick a gametype in the Gametypes view below and choose New Project."
+      }
+    ],
+    "commands": [
+      {
+        "command": "reachWorkshop.refresh",
+        "title": "Refresh",
+        "category": "Reach",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "reachWorkshop.newProject",
+        "title": "New Project from Gametype...",
+        "category": "Reach",
+        "icon": "$(add)"
+      },
+      {
+        "command": "reachWorkshop.build",
+        "title": "Build",
+        "category": "Reach",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "reachWorkshop.buildAndHotReload",
+        "title": "Build and Hot Reload",
+        "category": "Reach",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "reachWorkshop.checkScript",
+        "title": "Check Script",
+        "category": "Reach",
+        "icon": "$(check)"
+      },
+      {
+        "command": "reachWorkshop.openOverview",
+        "title": "Open Overview",
+        "category": "Reach",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "reachWorkshop.hotReload",
+        "title": "Hot Reload in MCC",
+        "category": "Reach",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "reachWorkshop.decompile",
+        "title": "View Script",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.editSettings",
+        "title": "Edit Settings",
+        "category": "Reach",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "reachWorkshop.exportSettings",
+        "title": "Export Settings (for RVT)…",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.retitle",
+        "title": "Change Title and Description...",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.repair",
+        "title": "Repair File...",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.installToMcc",
+        "title": "Copy to Saved (My Files)...",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.linkScript",
+        "title": "Link Script to a Gametype...",
+        "category": "Reach",
+        "icon": "$(link)"
+      },
+      {
+        "command": "reachWorkshop.linkScriptToNew",
+        "title": "Link Script to a New Gametype...",
+        "category": "Reach",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "reachWorkshop.restoreBackup",
+        "title": "Restore Backup...",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.revealFile",
+        "title": "Reveal in File Explorer",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.setUpAiAccess",
+        "title": "Set Up AI Access for This Folder",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.refreshSchema",
+        "title": "Refresh Settings Schema from ReachVariantTool",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.locateTools",
+        "title": "Locate ReachVariantTool AI Tools Folder...",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.showLog",
+        "title": "Show Log",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.search",
+        "title": "Search Gametypes and Maps...",
+        "category": "Reach",
+        "icon": "$(search)"
+      },
+      {
+        "command": "reachWorkshop.filterGametypes",
+        "title": "Filter Gametypes...",
+        "category": "Reach",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "reachWorkshop.clearFilterGametypes",
+        "title": "Clear Gametypes Filter",
+        "category": "Reach",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "reachWorkshop.filterMaps",
+        "title": "Filter Maps...",
+        "category": "Reach",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "reachWorkshop.clearFilterMaps",
+        "title": "Clear Maps Filter",
+        "category": "Reach",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "reachWorkshop.alphabetize",
+        "title": "Rename Files to Match Titles (Alphabetize)...",
+        "category": "Reach",
+        "icon": "$(sort-precedence)"
+      },
+      {
+        "command": "reachWorkshop.makeForgeCopy",
+        "title": "Make Forge Copy…",
+        "category": "Reach",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "reachWorkshop.newPlaylist",
+        "title": "New Playlist…",
+        "category": "Reach",
+        "icon": "$(add)"
+      },
+      {
+        "command": "reachWorkshop.editPlaylist",
+        "title": "Edit Playlist",
+        "category": "Reach",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "reachWorkshop.sendPlaylist",
+        "title": "Make Current in MCC",
+        "category": "Reach",
+        "icon": "$(broadcast)"
+      },
+      {
+        "command": "reachWorkshop.saveCurrentPlaylist",
+        "title": "Save as My Playlist…",
+        "category": "Reach",
+        "icon": "$(save-as)"
+      },
+      {
+        "command": "reachWorkshop.fixPlaylist",
+        "title": "Fix Renamed Files",
+        "category": "Reach",
+        "icon": "$(wrench)"
+      },
+      {
+        "command": "reachWorkshop.openPlaylistText",
+        "title": "Open as Text",
+        "category": "Reach",
+        "icon": "$(go-to-file)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "reachWorkshop.search",
+          "when": "view == reachWorkshop.gametypes || view == reachWorkshop.maps",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reachWorkshop.filterGametypes",
+          "when": "view == reachWorkshop.gametypes && !reachWorkshop.gametypesFiltered",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reachWorkshop.clearFilterGametypes",
+          "when": "view == reachWorkshop.gametypes && reachWorkshop.gametypesFiltered",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reachWorkshop.filterMaps",
+          "when": "view == reachWorkshop.maps && !reachWorkshop.mapsFiltered",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reachWorkshop.clearFilterMaps",
+          "when": "view == reachWorkshop.maps && reachWorkshop.mapsFiltered",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reachWorkshop.newProject",
+          "when": "view == reachWorkshop.projects",
+          "group": "navigation"
+        },
+        {
+          "command": "reachWorkshop.refresh",
+          "when": "view =~ /^reachWorkshop\\./",
+          "group": "navigation@9"
+        },
+        {
+          "command": "reachWorkshop.alphabetize",
+          "when": "view == reachWorkshop.gametypes || view == reachWorkshop.maps",
+          "group": "navigation@3"
+        },
+        {
+          "command": "reachWorkshop.newPlaylist",
+          "when": "view == reachWorkshop.playlists",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "reachWorkshop.editSettings",
+          "when": "viewItem =~ /^reach\\.(gametype|project)/",
+          "group": "3_edit@0"
+        },
+        {
+          "command": "reachWorkshop.buildAndHotReload",
+          "when": "viewItem == reach.project",
+          "group": "inline@1"
+        },
+        {
+          "command": "reachWorkshop.build",
+          "when": "viewItem == reach.project",
+          "group": "inline@2"
+        },
+        {
+          "command": "reachWorkshop.build",
+          "when": "viewItem == reach.project",
+          "group": "1_build@1"
+        },
+        {
+          "command": "reachWorkshop.buildAndHotReload",
+          "when": "viewItem == reach.project",
+          "group": "1_build@2"
+        },
+        {
+          "command": "reachWorkshop.checkScript",
+          "when": "viewItem == reach.project",
+          "group": "1_build@3"
+        },
+        {
+          "command": "reachWorkshop.openOverview",
+          "when": "viewItem =~ /^reach\\.(gametype|map|project)/",
+          "group": "inline@0"
+        },
+        {
+          "command": "reachWorkshop.hotReload",
+          "when": "viewItem =~ /^reach\\.gametype/",
+          "group": "2_game@1"
+        },
+        {
+          "command": "reachWorkshop.installToMcc",
+          "when": "viewItem =~ /^reach\\.gametype/",
+          "group": "2_game@2"
+        },
+        {
+          "command": "reachWorkshop.newProject",
+          "when": "viewItem =~ /^reach\\.gametype/",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "reachWorkshop.decompile",
+          "when": "viewItem =~ /^reach\\.gametype/",
+          "group": "3_edit@2"
+        },
+        {
+          "command": "reachWorkshop.retitle",
+          "when": "viewItem =~ /^reach\\.map(?!.*protected)/",
+          "group": "3_edit@4"
+        },
+        {
+          "command": "reachWorkshop.repair",
+          "when": "viewItem =~ /damaged/",
+          "group": "3_edit@5"
+        },
+        {
+          "command": "reachWorkshop.revealFile",
+          "when": "viewItem =~ /^reach\\.(gametype|map|project)/",
+          "group": "9_file@1"
+        },
+        {
+          "command": "reachWorkshop.restoreBackup",
+          "when": "viewItem == reach.backup",
+          "group": "1_backup@1"
+        },
+        {
+          "command": "reachWorkshop.linkScript",
+          "when": "view == reachWorkshop.projects && viewItem == reach.script",
+          "group": "inline"
+        },
+        {
+          "command": "reachWorkshop.linkScript",
+          "when": "view == reachWorkshop.projects && viewItem == reach.script",
+          "group": "1_link@1"
+        },
+        {
+          "command": "reachWorkshop.linkScriptToNew",
+          "when": "view == reachWorkshop.projects && viewItem == reach.script",
+          "group": "1_link@2"
+        },
+        {
+          "command": "reachWorkshop.makeForgeCopy",
+          "when": "viewItem =~ /^reach\\.gametype/",
+          "group": "3_edit@3"
+        },
+        {
+          "command": "reachWorkshop.sendPlaylist",
+          "when": "viewItem == reach.playlistFile",
+          "group": "inline@1"
+        },
+        {
+          "command": "reachWorkshop.editPlaylist",
+          "when": "viewItem == reach.playlistFile",
+          "group": "1_playlist@1"
+        },
+        {
+          "command": "reachWorkshop.openPlaylistText",
+          "when": "viewItem == reach.playlistFile || viewItem =~ /^reach\\.playlistCurrent/",
+          "group": "2_text@1"
+        },
+        {
+          "command": "reachWorkshop.fixPlaylist",
+          "when": "viewItem == reach.playlistCurrent.fixable",
+          "group": "inline@1"
+        },
+        {
+          "command": "reachWorkshop.saveCurrentPlaylist",
+          "when": "viewItem =~ /^reach\\.playlistCurrent/",
+          "group": "1_playlist@2"
+        },
+        {
+          "command": "reachWorkshop.newPlaylist",
+          "when": "viewItem == reach.playlistGroup",
+          "group": "inline@1"
+        },
+        {
+          "command": "reachWorkshop.editPlaylist",
+          "when": "viewItem =~ /^reach\\.playlistCurrent/",
+          "group": "inline@0"
+        },
+        {
+          "command": "reachWorkshop.editPlaylist",
+          "when": "viewItem =~ /^reach\\.playlistCurrent/",
+          "group": "1_playlist@0"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "reachWorkshop.buildAndHotReload",
+          "when": "resourceLangId =~ /^(megalo|rvt)$/ && reachWorkshop.scriptHasProject",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reachWorkshop.checkScript",
+          "when": "resourceLangId =~ /^(megalo|rvt)$/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reachWorkshop.editSettings",
+          "when": "resourceFilename =~ /\\.reach-settings\\.json$/",
+          "group": "navigation@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "reachWorkshop.openOverview",
+          "when": "false"
+        },
+        {
+          "command": "reachWorkshop.restoreBackup",
+          "when": "false"
+        },
+        {
+          "command": "reachWorkshop.revealFile",
+          "when": "false"
+        },
+        {
+          "command": "reachWorkshop.clearFilterGametypes",
+          "when": "reachWorkshop.gametypesFiltered"
+        },
+        {
+          "command": "reachWorkshop.clearFilterMaps",
+          "when": "reachWorkshop.mapsFiltered"
+        },
+        {
+          "command": "reachWorkshop.editPlaylist",
+          "when": "false"
+        },
+        {
+          "command": "reachWorkshop.openPlaylistText",
+          "when": "false"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "reachWorkshop.linkScript",
+          "when": "editorLangId =~ /^(megalo|rvt)$/ && !reachWorkshop.scriptHasProject",
+          "group": "reach@1"
+        },
+        {
+          "command": "reachWorkshop.linkScriptToNew",
+          "when": "editorLangId =~ /^(megalo|rvt)$/ && !reachWorkshop.scriptHasProject",
+          "group": "reach@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "reachWorkshop.editSettings",
+          "when": "resourceFilename =~ /\\.reach-settings\\.json$/ || resourceExtname == .bin",
+          "group": "7_modification@1"
+        },
+        {
+          "command": "reachWorkshop.makeForgeCopy",
+          "when": "resourceExtname == .bin",
+          "group": "7_modification@2"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "reachWorkshop.buildAndHotReload",
+        "key": "f5",
+        "when": "editorLangId =~ /^(megalo|rvt)$/ && reachWorkshop.scriptHasProject && !inDebugMode"
+      },
+      {
+        "command": "reachWorkshop.build",
+        "key": "ctrl+shift+b",
+        "when": "editorLangId =~ /^(megalo|rvt)$/ && reachWorkshop.scriptHasProject"
+      }
+    ],
+    "configuration": {
+      "title": "Reach Workshop",
+      "properties": {
+        "reachWorkshop.toolsFolder": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The folder you put the [Reach Workshop download](https://github.com/JoeCuddlefish/reach-workshop) in (it holds `mcp/rvt_mcp_server.py`). Leave empty to find it in the open folders."
+        },
+        "reachWorkshop.haloMapStudio": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The folder with Sopitive's [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio) (`hms-app.exe`). A map's Overview uses it to name the objects. Leave empty to look for a `Halo Map Studio` folder in or next to the tools folder."
+        },
+        "reachWorkshop.python": {
+          "type": "string",
+          "default": "python",
+          "description": "The Python 3 command used to run the tools server."
+        },
+        "reachWorkshop.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Compile-check a Megalo script when you save it, and show errors in the Problems panel. Nothing is saved to the gametype."
+        },
+        "reachWorkshop.detectMegaloInLua": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open .lua files that contain Megalo (such as 'for each player do' or 'declare global.number[0]') as Megalo."
+        },
+        "reachWorkshop.inlineIfs": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null,
+          "markdownDescription": "The compiler's \"inline if-blocks\" option, which changes the compiled output. `null` uses the setting saved in ReachVariantTool's Options window. A project's own `inline_ifs` wins over this."
+        },
+        "reachWorkshop.excludeFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "build",
+            "CMakeFiles",
+            "node_modules",
+            ".git",
+            ".vs",
+            "dist",
+            "backups"
+          ],
+          "markdownDescription": "Folder names to leave out of **This Workspace** in the Gametypes and Maps views (any folder with one of these names, at any depth)."
+        },
+        "reachWorkshop.autoAlphabetize": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null,
+          "markdownDescription": "Keep map and gametype file names matching their titles (MCC lists them by file name), in the folders chosen in `#reachWorkshop.alphabetizeFolders#`. Checked when VS Code opens, when you refresh, and after you build, copy or retitle into MCC. Stock and Recents files are never renamed; every rename is backed up. `null` asks once."
+        },
+        "reachWorkshop.alphabetizeFolders": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "saved-gametypes",
+              "saved-maps",
+              "built_in-gametypes",
+              "built_in-maps"
+            ],
+            "enumDescriptions": [
+              "Saved gametypes",
+              "Saved maps",
+              "Built-in gametypes (your own files only)",
+              "Built-in maps (your own files only)"
+            ]
+          },
+          "default": [
+            "saved-gametypes",
+            "saved-maps",
+            "built_in-gametypes",
+            "built_in-maps"
+          ],
+          "markdownDescription": "Which MCC folders **Rename Files to Match Titles** covers, and automatic alphabetizing."
+        },
+        "reachWorkshop.defaultGametype": {
+          "type": "string",
+          "default": "slayer_054.bin",
+          "markdownDescription": "What **Default settings** copies when you make a new gametype: a file name in MCC's Built-in folder (stock Slayer, `slayer_054.bin`, by default) or a full path to any gametype."
+        },
+        "reachWorkshop.sounds": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Play a short sound when a build finishes, when a gametype is sent to MCC's hot reload folder, and when a build fails."
+        }
+      }
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "reachWorkshop.tools",
+        "label": "Reach Workshop (ReachVariantTool)"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "reachWorkshop.overviewEditor",
+        "displayName": "Reach Overview",
+        "selector": [
+          {
+            "filenamePattern": "*.mvar"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "reachWorkshop.overviewEditorBin",
+        "displayName": "Reach Overview",
+        "selector": [
+          {
+            "filenamePattern": "*.bin"
+          }
+        ],
+        "priority": "option"
+      }
+    ]
+  }
+}

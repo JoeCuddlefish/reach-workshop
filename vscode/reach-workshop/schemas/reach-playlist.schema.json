@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reach Workshop playlist",
+  "description": "A playlist for MCC's Custom Games Browser. Edit it in the Playlists view; Make Current sends it to MCC.",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "The playlist's name (only shown in VS Code)." },
+    "entries": {
+      "type": "array",
+      "description": "Each entry is a gametype and the maps it's played on.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "The entry's name in MCC." },
+          "gametype": { "type": "string", "pattern": "^(Built-in|Saved)/[^/\\\\]+\\.bin$", "description": "\"Built-in/<file>.bin\" or \"Saved/<file>.bin\"." },
+          "maps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "map": { "type": "string", "pattern": "^(Built-in|Saved)/[^/\\\\]+\\.mvar$", "description": "\"Built-in/<file>.mvar\" or \"Saved/<file>.mvar\"." },
+                "count": { "type": "integer", "minimum": 1, "maximum": 99, "default": 1, "description": "How many times it's listed: 2 comes up twice as often as 1." }
+              },
+              "required": ["map"]
+            }
+          }
+        },
+        "required": ["gametype", "maps"]
+      }
+    }
+  },
+  "required": ["entries"]
+}

@@ -1,0 +1,86 @@
+# Setting up
+
+Most people only need `setup.cmd`: double-click it, and press Enter when it asks. This page is for the rest.
+
+`setup.cmd --check` shows what's ready and changes nothing. Running setup again is always fine.
+
+## What setup gets
+
+Everything goes inside this folder, so deleting the folder removes it. Only the VS Code extension is installed elsewhere.
+
+| What | Where it goes | Needed for |
+|---|---|---|
+| [ReachVariantTool v2.3.4-hotreload.2](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.2) | `build\rvt` | Everything with gametypes. The official ReachVariantTool doesn't have the command line this uses. |
+| [Halo Map Studio 1.8.0](https://github.com/Sopitive/HaloMapStudio/releases/tag/v1.8.0) | `Halo Map Studio` | Adding objects to maps, object names, map pictures |
+| [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | `rvt-ai-docs` | AI looking up script functions without the internet |
+| Reach Workshop extension | VS Code | Using it by hand |
+
+To do it yourself: extract the first two zips so that `build\rvt\ReachVariantTool.exe` and `Halo Map Studio\hms-app.exe` exist. For the extension,
+download the `.vsix` from the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases), then in VS Code open Extensions → **…** → **Install from VSIX…**.
+
+## Connect an AI app
+
+**Claude Code, in this folder:** open the folder and allow the `rvt` server when it asks. That's all.
+
+**Claude Code, in every folder:** run this once, with your own path.
+
+```powershell
+claude mcp add --scope user rvt -- python "C:\Reach Workshop\mcp\rvt_mcp_server.py"
+```
+
+**VS Code's own chat:** it gets the tools from the extension.
+
+**Other apps that use MCP:** add a local (stdio) server. Many apps take this form:
+
+```json
+{
+  "mcpServers": {
+    "rvt": {
+      "command": "python",
+      "args": ["C:\\Reach Workshop\\mcp\\rvt_mcp_server.py"]
+    }
+  }
+}
+```
+
+Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it may need permission to read it.
+
+## Common problems
+
+| What you see | What to do |
+|---|---|
+| Windows warns about `setup.cmd`. | That's because it was downloaded. Read it first if you like (it's short), then choose **More info** → **Run anyway**. |
+| "Reach Workshop needs Python 3.10 or newer" | Install [Python](https://www.python.org/downloads/) and tick **Add python.exe to PATH**. Then open a new window and run setup again. |
+| MCC isn't found. | Set `MCC_INSTALL` (below) to the folder that has `haloreach` in it. |
+| Saved gametypes aren't found. | Save any gametype in Halo: Reach once. MCC makes the folder then. |
+| ReachVariantTool is there but doesn't start. | Install the [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
+| The AI doesn't have the tools. | Restart the AI app, or reconnect its `rvt` server. It only reads the list when it starts. |
+| A new map or gametype isn't in the game. | Built-in ones show up when you leave the menu and come back. Saved ones need MCC to restart. |
+| Hot Reload isn't in the pause menu. | Start MCC with Easy Anti-Cheat off, and be in a custom game that uses the gametype. |
+| VS Code says it can't find the tools folder. | Run **Reach: Locate ReachVariantTool AI Tools Folder…** and pick this folder. |
+
+## Options
+
+Set these as environment variables if the defaults don't suit you.
+
+| Variable | Default | |
+|---|---|---|
+| `MCC_INSTALL` | Found through Steam or the Xbox app | MCC's folder |
+| `RVT_EXE` | `build\rvt\ReachVariantTool.exe` | ReachVariantTool |
+| `REACH_HALO_MAP_STUDIO` | `Halo Map Studio`, in or next to this folder | Halo Map Studio's folder |
+| `RVT_MCP_WORKSPACE` | `workspace` | Where new gametypes and maps go if you don't say |
+| `RVT_MCP_BACKUP_DIR` | `backups` | Where backups go |
+
+## Updating
+
+Extract the new version over the old folder and run `setup.cmd` again. Your `workspace` and `backups` folders stay as they are.
+
+## Without AI or VS Code
+
+Compile a script into a gametype and send it to the game:
+
+```powershell
+tools\compile-hot-reload.cmd "My Gametype.bin" "my_gametype.lua"
+```
+
+Options: `--dst out.bin`, `--settings changes.json` (can be repeated), `--inline-ifs on|off`, `--no-hot-reload`.

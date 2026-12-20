@@ -1,0 +1,36 @@
+# Downloaded or built by setup.cmd and tools/build-rvt.cmd
+/build/
+/deps/
+/Halo Map Studio/
+/rvt-ai-docs/
+/vscode/reach-workshop/dist/
+
+# Made while using the tools
+/workspace/
+/backups/
+/test/
+/src/
+__pycache__/
+*.pyc
+.vscode-test/
+node_modules/
+
+# Gametypes, maps and scripts are yours, or the game's. They never belong in this repository.
+*.bin
+*.mvar
+*.mglo
+*.lua
+*.megalo
+*.reach.json
+*.reach-settings.json
+*.reach-playlist.json
+
+# Local scratch work, test pages made from real gametypes, and tests that need one PC's own damaged files
+/tools/scratch/
+/tools/tests/test_mcp_tools.py
+/tools/tests/test_string_editor.py
+/vscode/reach-workshop/test/form-preview/*
+!/vscode/reach-workshop/test/form-preview/index.html
+!/vscode/reach-workshop/test/form-preview/make.js
+.claude/settings.local.json
+CLAUDE.local.md

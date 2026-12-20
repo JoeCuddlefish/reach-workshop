@@ -1,0 +1,648 @@
+// Runs inside a real VS Code (Extension Development Host). Started by test/run-integration.js.
+"use strict";
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vscode = require("vscode");
+
+const results = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(what, fn, timeout = 30000) {
+  const end = Date.now() + timeout;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      last = e;
+    }
+    await sleep(200);
+  }
+  throw new Error(`Timed out waiting for ${what}${last instanceof Error ? `: ${last.message}` : ""}`);
+}
+
+async function test(name, fn) {
+  try {
+    await fn();
+    results.push(`  ok   ${name}`);
+  } catch (e) {
+    results.push(`  FAIL ${name}\n       ${String(e.stack || e.message).replace(/\n/g, "\n       ")}`);
+  }
+}
+
+async function editAndSave(doc, transform) {
+  const editor = await vscode.window.showTextDocument(doc);
+  const text = doc.getText();
+  await editor.edit((e) => e.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(text.length)), transform(text)));
+  await doc.save();
+}
+
+async function run() {
+  const cfg = JSON.parse(fs.readFileSync(process.env.REACH_TEST_CONFIG, "utf8"));
+  const ws = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  const ext = vscode.extensions.getExtension("joecuddlefish.reach-workshop");
+  let api;
+  let project;
+  const projects = require("../../lib/project");
+
+  await test("activates and registers its commands", async () => {
+    api = await ext.activate();
+    const all = await vscode.commands.getCommands(true);
+    for (const c of ["reachWorkshop.build", "reachWorkshop.buildAndHotReload", "reachWorkshop.checkScript", "reachWorkshop.newProject", "reachWorkshop.openOverview"]) assert.ok(all.includes(c), c);
+    assert.ok(api.app.toolsFolder(), "tools folder not found");
+  });
+
+  await test("finds a project in the workspace", async () => {
+    cfg.title = (await api.app.client().call("mcc_read_strings", { path: cfg.reference })).title;
+    cfg.titleFile = projects.titleFileName(cfg.title);
+    project = await projects.create(api.app.client(), { source: cfg.reference, folder: ws, name: "Integration Test", inlineIfs: false });
+    await vscode.commands.executeCommand("reachWorkshop.refresh");
+    const found = await waitFor("the project", async () => (await api.app.findProjects()).find((p) => p.project && p.project.name === "Integration Test"));
+    assert.ok(projects.samePath(found.project.script, project.script));
+  });
+
+  let scriptDoc;
+  await test("opens .megalo files as Megalo", async () => {
+    scriptDoc = await vscode.workspace.openTextDocument(project.script);
+    await vscode.window.showTextDocument(scriptDoc);
+    assert.strictEqual(scriptDoc.languageId, "megalo");
+  });
+
+  await test("opens .lua files that hold Megalo as Megalo", async () => {
+    const lua = path.join(ws, "some script.lua");
+    fs.writeFileSync(lua, fs.readFileSync(cfg.script || project.script, "utf8"));
+    const doc = await vscode.workspace.openTextDocument(lua);
+    await waitFor("the language switch", () => vscode.workspace.textDocuments.find((d) => projects.samePath(d.uri.fsPath, lua) && d.languageId === "megalo"), 10000);
+    const plain = path.join(ws, "real lua.lua");
+    fs.writeFileSync(plain, "local t = {}\nfor k, v in pairs(t) do print(k) end\n");
+    const doc2 = await vscode.workspace.openTextDocument(plain);
+    await sleep(1000);
+    assert.strictEqual(vscode.workspace.textDocuments.find((d) => d === doc2 || projects.samePath(d.uri.fsPath, plain)).languageId, "lua");
+    void doc;
+  });
+
+  await test("saving a broken script puts its errors in Problems", async () => {
+    await editAndSave(scriptDoc, (t) => t + "\nfor each player do\n   bogus_function()\nend\n");
+    const diags = await waitFor("diagnostics", () => {
+      const d = vscode.languages.getDiagnostics(scriptDoc.uri).filter((x) => x.source === "Megalo");
+      return d.length ? d : null;
+    }, 60000);
+    const bogus = diags.find((d) => /bogus_function/.test(d.message));
+    assert.ok(bogus, diags.map((d) => d.message).join("; "));
+    assert.strictEqual(bogus.severity, vscode.DiagnosticSeverity.Error);
+    const line = scriptDoc.lineAt(bogus.range.start.line).text;
+    assert.ok(line.includes("bogus_function"), `underlined line is "${line}"`);
+    assert.strictEqual(scriptDoc.getText(bogus.range), "bogus_function");
+  });
+
+  await test("fixing it and running Check Script clears them", async () => {
+    // VS Code converts inserted text to the file's line endings (CRLF for RVT's decompiler output on Windows).
+    await editAndSave(scriptDoc, (t) => {
+      const fixed = t.replace(/\r?\nfor each player do\r?\n   bogus_function\(\)\r?\nend\r?\n/, "");
+      assert.notStrictEqual(fixed, t, "the test's error lines weren't found");
+      return fixed;
+    });
+    await vscode.commands.executeCommand("reachWorkshop.checkScript");
+    await waitFor("diagnostics to clear", () => vscode.languages.getDiagnostics(scriptDoc.uri).filter((x) => x.source === "Megalo" && x.severity === vscode.DiagnosticSeverity.Error).length === 0, 60000);
+  });
+
+  let settingsDoc;
+  await test("VS Code checks settings files against RVT's schema", async () => {
+    settingsDoc = await vscode.workspace.openTextDocument(project.settings);
+    await vscode.window.showTextDocument(settingsDoc);
+    assert.strictEqual(settingsDoc.languageId, "jsonc", "settings files should open as JSON with Comments");
+    // A comment and a trailing comma: allowed, so the only problems are the two bad settings.
+    await editAndSave(settingsDoc, (t) =>
+      t.replace(/"round_limit": \d+/, '"round_limit": 99999').replace('"general": {', '"general": {\n    // rounds, with a comma\n    "no_such_setting": 1,').trimEnd().replace(/\}$/, "") + ",\n}\n",
+    );
+    const diags = await waitFor("JSON schema diagnostics", () => {
+      const d = vscode.languages.getDiagnostics(settingsDoc.uri).filter((x) => x.source !== "Reach settings");
+      return d.length >= 2 ? d : null;
+    }, 30000);
+    const texts = diags.map((d) => `${settingsDoc.getText(d.range)} ${d.message}`).join(" | ");
+    assert.ok(diags.some((d) => settingsDoc.getText(d.range) === "99999"), texts);
+    assert.ok(diags.some((d) => /no_such_setting/.test(settingsDoc.getText(d.range))), texts);
+    assert.ok(!diags.some((d) => /comment|trailing comma/i.test(d.message)), texts);
+  });
+
+  await test("saving bad settings puts RVT's errors on the right keys", async () => {
+    const diags = await waitFor("RVT import diagnostics", () => {
+      const d = vscode.languages.getDiagnostics(settingsDoc.uri).filter((x) => x.source === "Reach settings");
+      return d.length >= 2 ? d : null;
+    }, 60000);
+    const keys = diags.map((d) => settingsDoc.getText(d.range));
+    assert.ok(keys.includes('"round_limit"'), keys.join(", "));
+    assert.ok(keys.includes('"no_such_setting"'), keys.join(", "));
+  });
+
+  await test("Build saves the output with the new settings", async () => {
+    await editAndSave(settingsDoc, (t) => {
+      const s = JSON.parse(t.replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")); // drop the test's comment and trailing comma
+      s.general.round_limit = 7;
+      delete s.general.no_such_setting;
+      s.metadata.title = "Built in VS Code";
+      return JSON.stringify(s, null, 2) + "\n";
+    });
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: project.file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+    assert.ok(fs.existsSync(project.output));
+    const info = await api.app.client().call("rvt_variant_info", { variant: project.output });
+    assert.strictEqual(info.title, "Built in VS Code");
+    assert.strictEqual(vscode.languages.getDiagnostics(settingsDoc.uri).filter((x) => x.source === "Reach settings").length, 0);
+  });
+
+  await test("Build and Hot Reload sends it to the (test) hot reload folder", async () => {
+    const mglo = path.join(cfg.profile, "AppData", "LocalLow", "MCC", "Temporary", "HaloReach", "HotReload", ".mglo");
+    if (fs.existsSync(mglo)) fs.unlinkSync(mglo);
+    const r = await vscode.commands.executeCommand("reachWorkshop.buildAndHotReload", { projectFile: project.file });
+    assert.ok(r && r.hot_reload && !r.hot_reload.error, JSON.stringify(r && r.hot_reload));
+    assert.ok(fs.existsSync(mglo), mglo);
+    assert.ok(projects.samePath(r.hot_reload.hot_reload_file, mglo), r.hot_reload.hot_reload_file);
+  });
+
+  await test("an .mvar opened from the Explorer shows its Overview", async () => {
+    const maps = path.join(path.dirname(cfg.builtIn), "map_variants");
+    const name = fs.readdirSync(maps).find((f) => /\.mvar$/i.test(f));
+    await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(path.join(maps, name)));
+    await waitFor("the map's Overview", () =>
+      vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "reachWorkshop.overviewEditor" && t.label === name)),
+    );
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+  });
+
+  await test("Open Overview shows a panel for the gametype", async () => {
+    await vscode.commands.executeCommand("reachWorkshop.openOverview", { info: { path: project.output }, kind: "gametype" });
+    await waitFor("the overview tab", () =>
+      vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputWebview && t.label === path.basename(project.output))),
+    );
+  });
+
+  await test("Edit Settings: the form changes the settings file in place, comments and all", async () => {
+    const jsonc = require("../../lib/jsonc");
+    // A comment, and no trait sets or respawn settings in the file.
+    let text = settingsDoc.getText().replace('"general": {', '"general": {\n    // my note');
+    text = jsonc.removeValue(jsonc.removeValue(text, ["script", "traits"]), ["respawn"]);
+    await editAndSave(settingsDoc, () => text);
+    const panel = await vscode.commands.executeCommand("reachWorkshop.editSettings", { projectFile: project.file });
+    assert.ok(panel && panel.mode === "file", "a settings file opens in file mode");
+    await waitFor("the settings tab", () => vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputWebview && t.label === `Settings: ${path.basename(project.settings)}`)));
+    await waitFor("the form page to start and ask for the settings", () => panel.loaded, 60000);
+    const check = await panel.selfCheck();
+    assert.deepStrictEqual([check.errors, panel.pageErrors], [[], []], "the page renders every section without errors");
+    for (const page of ["general", "team", "loadouts", "map_and_game", "script.options", "script.traits", "script.strings", "search"]) assert.ok(check.pages[page] > 0, `${page}: ${JSON.stringify(check.pages)}`);
+    results.push(`       (settings shown: ${Object.entries(check.pages).map(([k, v]) => `${k} ${v}`).join(", ")})`);
+    assert.ok(panel.base && panel.base.script.traits.length, "the gametype's values are shown for what the file leaves out");
+    await panel.set(["general", "round_limit"], 4);
+    await panel.set(["respawn", "lives_per_round"], 2);
+    await panel.set(["script", "traits", 0, "name"], "Renamed traits");
+    const saved = fs.readFileSync(project.settings, "utf8");
+    assert.ok(saved.includes("// my note"), "the comment is kept");
+    assert.ok(!settingsDoc.isDirty, "changes are saved as they're made");
+    const d = jsonc.parse(saved);
+    assert.strictEqual(d.general.round_limit, 4);
+    assert.deepStrictEqual(d.respawn, { lives_per_round: 2 }, "a missing section gets just the changed setting");
+    assert.strictEqual(d.script.traits.length, panel.base.script.traits.length, "a missing list is written whole");
+    assert.strictEqual(d.script.traits[0].name, "Renamed traits");
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: project.file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+    const out = await api.app.client().call("rvt_get_settings", { variant: project.output, sections: ["general", "respawn", "script"] });
+    const name = out.script.strings[out.script.traits[0].name];
+    assert.deepStrictEqual([out.general.round_limit, out.respawn.lives_per_round, typeof name === "string" ? name : name.english], [4, 2, "Renamed traits"]);
+    // Another program (the AI tools, say) rewrites the file: the open form follows.
+    fs.writeFileSync(project.settings, fs.readFileSync(project.settings, "utf8").replace('"round_limit": 4', '"round_limit": 6'));
+    await waitFor("the form to see the outside change", () => panel.target.general && panel.target.general.round_limit === 6, 30000);
+    // RVT's names reach the page, and the Build Options page changes the project file.
+    assert.ok(panel.view().names.values["metadata/engine_category"].some(([v, n]) => v === 1 && n === "Slayer"), "category names");
+    assert.strictEqual(panel.view().names.engine.length, 608);
+    const projectText = fs.readFileSync(project.file, "utf8");
+    await panel.setProject("inline_ifs", true);
+    assert.strictEqual(projects.load(project.file).inlineIfs, true);
+    await panel.setProject("inline_ifs", null);
+    assert.ok(!/inline_ifs/.test(fs.readFileSync(project.file, "utf8")), "Default removes the key");
+    fs.writeFileSync(project.file, projectText, "utf8");
+    api.app.invalidateProjects();
+    panel.panel.dispose();
+    // The project's rows in the Projects view.
+    const roots = await api.app.projectsView.getChildren();
+    const mine = roots.find((i) => i.project && projects.samePath(i.project.file, project.file));
+    const rows = (await api.app.projectsView.getChildren(mine)).map((i) => String(i.label));
+    const same = projects.samePath(project.variant, project.output);
+    assert.deepStrictEqual(rows, ["Script", "Settings", ...(same ? ["Gametype (.bin)"] : ["Starts from (.bin)", "Builds to (.bin)"])]);
+    results.push(`       (project rows: ${rows.join(" / ")})`);
+  });
+
+  await test("Edit Settings: a gametype's own settings change on Save; MCC's own gametypes can't be changed", async () => {
+    // The project's output: its settings live in the project's settings file, so that opens, without asking.
+    const viaFile = await vscode.commands.executeCommand("reachWorkshop.editSettings", { info: { path: project.output }, kind: "gametype" });
+    assert.ok(viaFile && viaFile.mode === "file" && projects.samePath(viaFile.file, project.settings), String(viaFile && viaFile.file));
+    viaFile.panel.dispose();
+    // Outside the workspace, so the Link and Alphabetize tests don't see it.
+    const copyDir = fs.mkdtempSync(path.join(require("os").tmpdir(), "reach-form-"));
+    const copy = path.join(copyDir, "form test.bin");
+    fs.copyFileSync(project.output, copy);
+    const panel = await vscode.commands.executeCommand("reachWorkshop.editSettings", vscode.Uri.file(copy));
+    assert.ok(panel && panel.mode === "gametype");
+    await panel.set(["general", "round_limit"], 9);
+    await panel.set(["script", "traits", 1, "name"], "Second traits");
+    const before = await api.app.client().call("rvt_get_settings", { variant: copy, sections: ["general"] });
+    assert.notStrictEqual(before.general.round_limit, 9, "nothing is saved before Save");
+    const r = await panel.save();
+    assert.ok(r && r.backup, JSON.stringify(r));
+    const after = await api.app.client().call("rvt_get_settings", { variant: copy, sections: ["general", "script"] });
+    const name = after.script.strings[after.script.traits[1].name];
+    assert.deepStrictEqual([after.general.round_limit, typeof name === "string" ? name : name.english], [9, "Second traits"]);
+    assert.strictEqual(after.script.traits.length, panel.base.script.traits.length, "the other trait sets are kept");
+    await sleep(2000); // past the quiet time after our own save
+    await api.app.client().call("rvt_set_settings", { variant: copy, settings: { general: { round_limit: 11 } } });
+    await waitFor("the form to reload the AI's change", () => panel.base.general.round_limit === 11, 30000);
+    panel.panel.dispose();
+    fs.rmSync(copyDir, { recursive: true, force: true });
+    const stock = path.join(cfg.builtIn, "slayer_054.bin");
+    const locked = await vscode.commands.executeCommand("reachWorkshop.editSettings", vscode.Uri.file(stock));
+    await locked.load();
+    assert.ok(locked.readOnly, "stock gametypes are read-only");
+    await assert.rejects(() => locked.set(["general", "round_limit"], 2), /MCC's own gametypes/);
+    locked.panel.dispose();
+  });
+
+  await test("the Megalo status bar knows the script's project", async () => {
+    await vscode.window.showTextDocument(scriptDoc);
+    await sleep(500);
+    const ctx = api.app.status.text;
+    assert.ok(ctx.includes("Integration Test"), ctx);
+  });
+
+  await test("Gametypes list: groups show counts, a filter narrows them, search sees every location", async () => {
+    const view = api.app.filesViews.gametype;
+    const groups = await view.getChildren();
+    assert.deepStrictEqual(groups.map((g) => g.label), ["This Workspace", "Saved (My Files)", "Recents", "Built-in"]);
+    const builtIn = groups.find((g) => g.label === "Built-in");
+    assert.ok(/^\d+$/.test(builtIn.description || ""), `count: ${builtIn.description}`);
+    const titles = (await view.getChildren(builtIn)).map((i) => String(i.label));
+    const sorted = [...titles].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    assert.deepStrictEqual(titles, sorted, "built-in isn't sorted by title");
+    await vscode.commands.executeCommand("reachWorkshop.filterGametypes", "Integration Test");
+    const filtered = await view.getChildren();
+    const ws = (await view.getChildren(filtered[0])).filter((g) => g.folder);
+    assert.ok(ws.length >= 1 && ws.every((g) => /match/.test(g.description)), JSON.stringify(ws.map((g) => [g.label, g.description])));
+    const hits = (await Promise.all(ws.map((g) => view.getChildren(g)))).flat();
+    assert.ok(hits.length && hits.every((i) => /integration test|built in vs code/i.test(`${i.label} ${i.description} ${i.info && i.info.file_name}`)), JSON.stringify(hits.map((i) => i.label)));
+    await vscode.commands.executeCommand("reachWorkshop.clearFilterGametypes");
+    assert.strictEqual(view.filter, "");
+    await vscode.commands.executeCommand("reachWorkshop.filterGametypes", "", ["recents", "workspace"]);
+    assert.deepStrictEqual((await view.getChildren()).map((g) => g.label), ["Saved (My Files)", "Built-in"]);
+    await vscode.commands.executeCommand("reachWorkshop.clearFilterGametypes");
+    assert.strictEqual((await view.getChildren()).length, 4);
+    const all = await api.allFiles();
+    for (const loc of ["workspace", "built_in"]) assert.ok(all.some((f) => f.location === loc), `search has nothing from ${loc}`);
+    assert.ok(all.some((f) => f.kind === "map") && all.some((f) => f.kind === "gametype"));
+  });
+
+  await test("unlinked Megalo scripts are listed in the Projects view; plain Lua isn't", async () => {
+    const roots = await waitFor("the scripts group", async () => {
+      const r = await api.app.projectsView.getChildren();
+      return r.some((i) => i.scriptsGroup) && r;
+    });
+    const group = roots.find((i) => i.scriptsGroup);
+    const names = (await api.app.projectsView.getChildren(group)).map((i) => String(i.label));
+    assert.ok(names.includes("some script.lua"), names.join(", "));
+    assert.ok(!names.includes("real lua.lua"), "plain Lua listed");
+    assert.ok(!names.some((n) => /Integration Test\.megalo/.test(n)), "a linked script listed");
+  });
+
+  await test("Link suggests a gametype, asks where builds go, and keeps settings in a file", async () => {
+    const lua = path.join(ws, "some script.lua"); // the Megalo .lua from the language test
+    // A gametype next to the script, named like it: Link should suggest it first.
+    const neighbour = path.join(ws, "Some Script.bin");
+    fs.copyFileSync(cfg.reference, neighbour);
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(lua));
+    const w = vscode.window;
+    const original = { open: w.showOpenDialog, pick: w.showQuickPick };
+    const asked = [];
+    let firstSuggestion;
+    try {
+      w.showOpenDialog = async () => [vscode.Uri.file(cfg.reference)];
+      w.showQuickPick = async (items, opts) => {
+        const list = (await items).filter((i) => i.kind !== vscode.QuickPickItemKind.Separator);
+        asked.push(`${opts.title}: ${list.slice(0, 6).map((i) => i.label).join(" | ")}`);
+        if (/^Which gametype/.test(opts.title)) {
+          firstSuggestion = list.find((i) => i.candidate);
+          // New gametype and Browse come first, before any gametype.
+          assert.ok(list[0].newIn && list.findIndex((i) => i.browse) < list.findIndex((i) => i.candidate), list.slice(0, 4).map((i) => i.label).join(" | "));
+          return list.find((i) => i.browse); // then the open dialog above gives the reference
+        }
+        return list.find((i) => i.label === "Next to the script");
+      };
+      await vscode.commands.executeCommand("reachWorkshop.linkScript");
+    } finally {
+      w.showOpenDialog = original.open;
+      w.showQuickPick = original.pick;
+    }
+    assert.strictEqual(asked.length, 2, asked.join("\n")); // which gametype, where builds go: no settings question
+    assert.ok(firstSuggestion && firstSuggestion.candidate && projects.samePath(firstSuggestion.candidate.info.path, neighbour), `first suggestion: ${firstSuggestion && firstSuggestion.label}`);
+    assert.ok(/Over the gametype I picked/.test(asked[1]) && /new gametype in Built-in/.test(asked[1]) && /Next to the script/.test(asked[1]), asked[1]);
+    const file = path.join(ws, "some script.reach.json");
+    assert.ok(fs.existsSync(file), "no project file");
+    const linked = projects.load(file);
+    assert.ok(projects.samePath(linked.variant, cfg.reference), linked.variant);
+    assert.ok(projects.samePath(linked.output, path.join(ws, "some script.bin")), linked.output);
+    assert.ok(projects.samePath(linked.settings, path.join(ws, "some script.reach-settings.json")), String(linked.settings));
+    assert.ok(fs.existsSync(linked.settings), "settings weren't exported");
+    // A large script may only fit with inline-ifs off; the test profile has no RVT INI.
+    fs.writeFileSync(file, JSON.stringify(Object.assign(linked.data, { inline_ifs: false }), null, 2) + "\n", "utf8");
+    const settings = JSON.parse(fs.readFileSync(linked.settings, "utf8"));
+    settings.metadata.title = "Linked build";
+    fs.writeFileSync(linked.settings, JSON.stringify(settings, null, 2) + "\n", "utf8");
+    api.app.invalidateProjects();
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+    const info = await api.app.client().call("rvt_variant_info", { variant: linked.output });
+    assert.strictEqual(info.title, "Linked build");
+    results.push(`       (asked: ${asked.join(" / ")})`);
+  });
+
+  await test("Link can make a new gametype in Built-in, marks linked gametypes, and builds into the new one", async () => {
+    const lua = path.join(ws, "second script.lua");
+    fs.copyFileSync(path.join(ws, "some script.lua"), lua);
+    fs.copyFileSync(cfg.reference, path.join(ws, "Second Script.bin")); // unlinked, named like the script
+    fs.copyFileSync(cfg.reference, path.join(cfg.builtIn, "Taken Title.bin"));
+    api.app.filesViews.gametype.refresh();
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(lua));
+    const w = vscode.window;
+    const original = { pick: w.showQuickPick, input: w.showInputBox };
+    let startFrom;
+    let takenError;
+    try {
+      w.showQuickPick = async (items, opts) => {
+        const list = (await items).filter((i) => i.kind !== vscode.QuickPickItemKind.Separator);
+        if (/^Which gametype/.test(opts.title)) return list.find((i) => i.newIn && i.newIn.location === "built_in");
+        if (/^New gametype in Built-in: start from/.test(opts.title)) {
+          startFrom = list;
+          return list.find((i) => i.candidate && /^Second Script\.bin$/i.test(i.candidate.info.file_name));
+        }
+        return undefined;
+      };
+      w.showInputBox = async (opts) => {
+        takenError = opts.validateInput("Taken Title");
+        return "Second Script Test";
+      };
+      await vscode.commands.executeCommand("reachWorkshop.linkScript");
+    } finally {
+      w.showQuickPick = original.pick;
+      w.showInputBox = original.input;
+    }
+    assert.ok(/already has Taken Title\.bin/.test(String(takenError)), String(takenError));
+    // Not linked yet before linked; the linked one says what it's linked to.
+    const names = startFrom.filter((i) => i.candidate).map((i) => i.candidate.info.file_name.toLowerCase());
+    const unlinked = names.indexOf("second script.bin");
+    const linkedItem = startFrom.find((i) => i.candidate && i.candidate.info.file_name.toLowerCase() === "some script.bin");
+    assert.ok(unlinked >= 0 && linkedItem, names.slice(0, 8).join(", "));
+    assert.ok(unlinked < startFrom.filter((i) => i.candidate).indexOf(linkedItem), names.slice(0, 8).join(", "));
+    assert.ok(/Already linked to some script\.lua/.test(linkedItem.detail || ""), String(linkedItem.detail));
+    const file = path.join(ws, "second script.reach.json");
+    const linked = projects.load(file);
+    const made = path.join(cfg.builtIn, "Second Script Test.bin");
+    assert.ok(projects.samePath(linked.variant, made) && projects.samePath(linked.output, made), `${linked.variant} -> ${linked.output}`);
+    assert.strictEqual((await api.app.client().call("mcc_read_strings", { path: made })).title, "Second Script Test");
+    fs.writeFileSync(file, JSON.stringify(Object.assign(linked.data, { inline_ifs: false }), null, 2) + "\n", "utf8");
+    api.app.invalidateProjects();
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+    assert.strictEqual((await api.app.client().call("rvt_variant_info", { variant: made })).title, "Second Script Test");
+  });
+
+  await test("Default settings: a new gametype gets what the script uses; real mistakes are warned about", async () => {
+    const w = vscode.window;
+    const original = { pick: w.showQuickPick, input: w.showInputBox, warn: w.showWarningMessage, info: w.showInformationMessage };
+    const linkNew = async (script, title) => {
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(script));
+      const seen = { startFrom: null, suggested: undefined, warning: null, info: null };
+      try {
+        w.showQuickPick = async (items, opts) => {
+          const list = (await items).filter((i) => i.kind !== vscode.QuickPickItemKind.Separator);
+          if (/^Where should the new gametype go/.test(opts.title)) return list.find((i) => i.target.location === "built_in");
+          if (/start from which gametype/.test(opts.title)) {
+            seen.startFrom = list;
+            return list[0];
+          }
+          return undefined;
+        };
+        w.showInputBox = async (opts) => {
+          seen.suggested = opts.value;
+          return title;
+        };
+        w.showWarningMessage = async (message, opts) => {
+          seen.warning = `${message} ${(opts && opts.detail) || ""}`;
+          return undefined; // cancel
+        };
+        w.showInformationMessage = async (message) => {
+          if (/^Linked/.test(message)) seen.info = message;
+          return undefined;
+        };
+        await vscode.commands.executeCommand("reachWorkshop.linkScriptToNew");
+      } finally {
+        Object.assign(w, { showQuickPick: original.pick, showInputBox: original.input, showWarningMessage: original.warn, showInformationMessage: original.info });
+      }
+      return seen;
+    };
+    const scriptOf = async (file) => (await api.app.client().call("rvt_get_settings", { variant: file, sections: ["script"] })).script;
+
+    // The script uses trait sets and Forge labels stock Slayer doesn't have: copied from a gametype it fits (the copies
+    // in the workspace), with no warning.
+    const third = path.join(ws, "third script.lua");
+    fs.copyFileSync(path.join(ws, "some script.lua"), third);
+    let seen = await linkNew(third, "Third From Default");
+    assert.ok(seen.startFrom[0].defaultBase && /slayer_054\.bin$/i.test(seen.startFrom[0].defaultBase), seen.startFrom[0].label);
+    assert.ok(seen.startFrom[1].browse && seen.startFrom[2].candidate, seen.startFrom.slice(0, 3).map((i) => i.label).join(" | "));
+    assert.strictEqual(seen.suggested, "", "a default-settings gametype has no title to suggest");
+    assert.strictEqual(seen.warning, null, String(seen.warning));
+    assert.ok(/copied from/.test(seen.info || ""), String(seen.info));
+    let sc = await scriptOf(path.join(cfg.builtIn, "Third From Default.bin"));
+    const own = await scriptOf(cfg.reference);
+    assert.deepStrictEqual([sc.widgets.length, sc.traits.length], [own.widgets.length, own.traits.length]);
+    const thirdProject = path.join(ws, "third script.reach.json");
+    // A large script may only fit with inline-ifs off; the test profile has no RVT INI.
+    fs.writeFileSync(thirdProject, JSON.stringify(Object.assign(projects.load(thirdProject).data, { inline_ifs: false }), null, 2) + "\n", "utf8");
+    api.app.invalidateProjects();
+    let r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: thirdProject });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+
+    // A mistake in the script itself: warned, and cancelling creates nothing.
+    const broken = path.join(ws, "broken new.megalo");
+    fs.writeFileSync(broken, "for each player do\n   current_player.no_such_thing += 1\nend\n", "utf8");
+    seen = await linkNew(broken, "Should Not Exist");
+    assert.ok(/doesn't compile into Default settings/.test(seen.warning || ""), String(seen.warning));
+    assert.ok(!fs.existsSync(path.join(cfg.builtIn, "Should Not Exist.bin")), "created despite cancelling");
+    assert.ok(!fs.existsSync(path.join(ws, "broken new.reach.json")), "linked despite cancelling");
+
+    // A new script that uses nothing: Slayer's own options and labels are left out; empty description; it builds.
+    const fresh = path.join(ws, "fresh script.megalo");
+    fs.writeFileSync(fresh, "for each player do\n   current_player.score += 0\nend\n", "utf8");
+    seen = await linkNew(fresh, "Default Base Test");
+    assert.strictEqual(seen.warning, null, String(seen.warning));
+    const made = path.join(cfg.builtIn, "Default Base Test.bin");
+    const strings = await api.app.client().call("mcc_read_strings", { path: made });
+    assert.deepStrictEqual([strings.title, strings.description], ["Default Base Test", ""]);
+    sc = await scriptOf(made);
+    assert.deepStrictEqual([sc.options.length, sc.forge_labels.length], [0, 0], "Slayer's options or labels kept");
+    api.app.invalidateProjects();
+    r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: path.join(ws, "fresh script.reach.json") });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+  });
+
+  await test("Search leaves out Recents unless you choose them", async () => {
+    const w = vscode.window;
+    const original = w.createQuickPick;
+    let seen;
+    try {
+      w.createQuickPick = () => {
+        const qp = original();
+        const realShow = qp.show.bind(qp);
+        qp.show = () => {
+          realShow();
+          const timer = setInterval(() => {
+            if (qp.busy || qp.items.length < 2) return;
+            clearInterval(timer);
+            seen = qp.items.slice();
+            qp.hide();
+          }, 100);
+        };
+        return qp;
+      };
+      await vscode.commands.executeCommand("reachWorkshop.search");
+    } finally {
+      w.createQuickPick = original;
+    }
+    const files = seen.filter((i) => i.file);
+    assert.ok(files.length > 0, "no results");
+    assert.ok(!files.some((i) => i.file.location === "recents"), "Recents searched");
+    assert.ok(/Recents hidden/.test(seen[0].description), seen[0].description);
+  });
+
+  await test("Alphabetize renames files to their titles and updates linked projects", async () => {
+    const folder = path.join(cfg.profile, "alphabetize test");
+    fs.mkdirSync(folder, { recursive: true });
+    const a = path.join(folder, "zzz.bin");
+    const b = path.join(folder, "Linked build.bin");
+    fs.copyFileSync(cfg.reference, a); // not named after its title
+    fs.copyFileSync(path.join(ws, "some script.bin"), b); // title "Linked build" from the Link test: already in order
+    const file = path.join(ws, "some script.reach.json");
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    data.output = a;
+    fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n", "utf8");
+    api.app.invalidateProjects();
+    const r = await vscode.commands.executeCommand("reachWorkshop.alphabetize", { folders: [folder], confirm: true });
+    assert.ok(r && r.renamed === 1, JSON.stringify(r).slice(0, 300));
+    assert.ok(fs.existsSync(path.join(folder, cfg.titleFile)) && !fs.existsSync(a), fs.readdirSync(folder).join(", "));
+    assert.ok(fs.existsSync(b), "a file already named after its title was renamed");
+    const p = projects.load(file);
+    assert.ok(projects.samePath(p.output, path.join(folder, cfg.titleFile)), `project output: ${p.output}`);
+    const again = await vscode.commands.executeCommand("reachWorkshop.alphabetize", { folders: [folder], confirm: true });
+    assert.strictEqual(again.renamed, 0, "a second run renamed something");
+  });
+
+  await test("Make Forge Copy makes a separate Forge gametype; builds of the original leave it alone", async () => {
+    const src = path.join(cfg.builtIn, "Forge Source Test.bin");
+    fs.copyFileSync(cfg.reference, src);
+    fs.copyFileSync(cfg.reference, path.join(cfg.builtIn, projects.titleFileName(`${cfg.title} Editing`)));
+    const w = vscode.window;
+    const orig = { input: w.showInputBox, info: w.showInformationMessage };
+    let asked;
+    let taken;
+    let made;
+    try {
+      w.showInputBox = async (o) => {
+        asked = o;
+        taken = o.validateInput(o.value); // that name is taken by the copy above
+        return "Forge Copy Test";
+      };
+      w.showInformationMessage = async () => undefined;
+      made = await vscode.commands.executeCommand("reachWorkshop.makeForgeCopy", vscode.Uri.file(src));
+    } finally {
+      Object.assign(w, { showInputBox: orig.input, showInformationMessage: orig.info });
+    }
+    assert.strictEqual(asked.value, `${cfg.title} Editing`);
+    assert.ok(/already exists/.test(String(taken)), String(taken));
+    assert.ok(made && projects.samePath(made.path, path.join(cfg.builtIn, "Forge Copy Test.bin")), JSON.stringify(made));
+    const client = api.app.client();
+    assert.strictEqual((await client.call("rvt_variant_info", { variant: made.path })).variant_type, "forge");
+    // The copy of the project's own gametype: the project file is untouched, and a build doesn't change the copy.
+    const before = fs.readFileSync(project.file, "utf8");
+    const copy = path.join(path.dirname(project.output), "Integration Forge.bin");
+    try {
+      w.showInputBox = async () => "Integration Forge";
+      w.showInformationMessage = async () => undefined;
+      await vscode.commands.executeCommand("reachWorkshop.makeForgeCopy", vscode.Uri.file(project.output));
+    } finally {
+      Object.assign(w, { showInputBox: orig.input, showInformationMessage: orig.info });
+    }
+    assert.strictEqual(fs.readFileSync(project.file, "utf8"), before, "the project file changed");
+    const stamp = fs.statSync(copy).mtimeMs;
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: project.file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 300));
+    assert.strictEqual(fs.statSync(copy).mtimeMs, stamp, "the build changed the Forge copy");
+  });
+
+  await test("Playlists: make one, send it to MCC, and see it as MCC's current playlist", async () => {
+    const reach = path.join(cfg.profile, "AppData", "LocalLow", "MCC", "LocalFiles", "0000000000000000", "HaloReach");
+    fs.mkdirSync(path.join(reach, "GameType"), { recursive: true });
+    fs.mkdirSync(path.join(reach, "Map"), { recursive: true });
+    fs.copyFileSync(cfg.reference, path.join(reach, "GameType", cfg.titleFile));
+    const mapName = fs.readdirSync(path.join(path.dirname(cfg.builtIn), "map_variants")).find((f) => /\.mvar$/i.test(f));
+    await vscode.commands.executeCommand("reachWorkshop.refresh");
+    const w = vscode.window;
+    const orig = w.showInputBox;
+    let ed;
+    try {
+      w.showInputBox = async () => "Test Playlist";
+      ed = await vscode.commands.executeCommand("reachWorkshop.newPlaylist");
+    } finally {
+      w.showInputBox = orig;
+    }
+    const file = path.join(ws, "Test Playlist.reach-playlist.json");
+    assert.ok(fs.existsSync(file), "no playlist file");
+    await waitFor("the playlist editor", () => ed.loaded, 60000);
+    assert.ok(ed.cat.gametype.some((g) => g.ref === `Saved/${cfg.titleFile}`) && ed.cat.map.some((m) => m.ref === `Built-in/${mapName}`), "the editor offers Saved and Built-in files");
+    assert.ok(ed.cat.map.every((m) => typeof m.mapId === "number" && m.mapId > 0), "a map has no base map");
+    await ed.set({ name: "Test Playlist", entries: [{ name: "PT", gametype: `Saved/${cfg.titleFile}`, maps: [{ map: `Built-in/${mapName}`, count: 2 }] }] });
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, "utf8")).entries[0].maps[0].count, 2);
+    assert.deepStrictEqual([...ed.perms.values()], [{ only: false, ids: [] }], "the entry's gametype's map list wasn't read");
+    const r = await vscode.commands.executeCommand("reachWorkshop.sendPlaylist", { playlistFile: file });
+    assert.ok(r && r.entries === 1, JSON.stringify(r));
+    const cur = await api.app.client().call("mcc_read_playlist", {});
+    assert.ok(cur.entries[0].gametype.file_name === cfg.titleFile && cur.entries[0].maps[0].count === 2 && !cur.missing, JSON.stringify(cur).slice(0, 400));
+    const roots = await api.app.playlistsView.getChildren();
+    assert.deepStrictEqual(roots.map((i) => String(i.label)), ["In MCC now", "My Playlists"]);
+    assert.ok(/1 entry/.test(roots[0].description), roots[0].description);
+    const mine = (await api.app.playlistsView.getChildren(roots[1])).map((i) => String(i.label));
+    assert.ok(mine.includes("Test Playlist"), mine.join(", "));
+    results.push(`       (playlist sent: ${cur.entries[0].gametype.title} on ${cur.entries[0].maps[0].title} ×2)`);
+    ed.panel.dispose();
+  });
+
+  await test("Playlists: In MCC now opens in the editor, and changes wait for Save to MCC", async () => {
+    const roots = await api.app.playlistsView.getChildren();
+    assert.strictEqual(roots[0].command && roots[0].command.command, "reachWorkshop.editPlaylist");
+    const ed = await vscode.commands.executeCommand(roots[0].command.command, ...roots[0].command.arguments);
+    await waitFor("the MCC playlist editor", () => ed.loaded, 60000);
+    assert.ok(!ed.file && !ed.dirty && ed.data.entries.length === 1, JSON.stringify(ed.data));
+    const data = JSON.parse(JSON.stringify(ed.data));
+    data.entries[0].maps[0].count = 3;
+    await ed.set(data);
+    assert.ok(ed.dirty, "not marked as changed");
+    const client = api.app.client();
+    assert.strictEqual((await client.call("mcc_read_playlist", {})).entries[0].maps[0].count, 2, "the change reached MCC before Save");
+    await ed.onMessage({ type: "send" });
+    assert.strictEqual((await client.call("mcc_read_playlist", {})).entries[0].maps[0].count, 3, "Save to MCC didn't save it");
+    assert.ok(!ed.dirty, "still marked as changed after Save");
+    ed.panel.dispose();
+  });
+
+  const out = results.join("\n");
+  fs.writeFileSync(cfg.results, out + "\n", "utf8");
+  if (results.some((r) => r.includes("FAIL"))) throw new Error(out);
+}
+
+module.exports = { run };

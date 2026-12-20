@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reach Workshop project",
+  "description": "Ties a gametype to the Megalo script and settings file it's built from. Paths are relative to this file.",
+  "type": "object",
+  "properties": {
+    "$schema": {},
+    "name": {
+      "type": "string",
+      "description": "Shown in the Projects view. Defaults to the file name."
+    },
+    "variant": {
+      "type": "string",
+      "description": "The gametype (.bin) to build from. It isn't changed unless `output` is the same file."
+    },
+    "script": {
+      "type": "string",
+      "description": "The Megalo source file compiled into the gametype."
+    },
+    "settings": {
+      "type": "string",
+      "description": "Optional settings file (*.reach-settings.json), applied before the script is compiled. Only the settings it contains change."
+    },
+    "output": {
+      "type": "string",
+      "description": "Where to save the built gametype. Defaults to `variant`, which is backed up before it's replaced."
+    },
+    "inline_ifs": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "The compiler's \"inline if-blocks\" option, which changes the compiled output. Omit or null to use the setting saved in ReachVariantTool's Options window."
+    }
+  },
+  "required": [
+    "variant",
+    "script"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,7 @@
+* text=auto
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.wav binary
+# Kept exactly as its author published it.
+vscode/reach-workshop/lib/vendor/** -text

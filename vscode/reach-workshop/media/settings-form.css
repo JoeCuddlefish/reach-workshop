@@ -1,0 +1,100 @@
+/* The settings form. Colors come from the VS Code theme. */
+html, body { height: 100%; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-editor-background); }
+.loading { padding: 20px; }
+.layout { display: grid; grid-template-columns: 230px 1fr; height: 100vh; }
+
+nav { border-right: 1px solid var(--vscode-panel-border, rgba(128,128,128,.35)); overflow-y: auto; padding: 12px 8px 24px; background: var(--vscode-sideBar-background, transparent); }
+nav input[type=search] { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+nav a { display: block; padding: 4px 10px; border-radius: 3px; color: var(--vscode-foreground); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+nav a:hover { background: var(--vscode-list-hoverBackground); }
+nav a.active { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.navgroup { text-transform: uppercase; font-size: 0.8em; letter-spacing: .04em; color: var(--vscode-descriptionForeground); margin: 14px 10px 4px; }
+
+main { overflow-y: auto; padding: 0 28px 40px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--vscode-editor-background); padding: 14px 0 10px; border-bottom: 1px solid var(--vscode-panel-border, rgba(128,128,128,.35)); }
+header h1 { font-size: 1.5em; font-weight: 600; margin: 0 0 2px; }
+.note { margin: 8px 0; color: var(--vscode-descriptionForeground); max-width: 900px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.buttons .sep { width: 1px; align-self: stretch; background: var(--vscode-panel-border, rgba(128,128,128,.35)); margin: 2px 6px; }
+.saved-state { margin-left: 8px; }
+.toggles { display: grid; grid-template-columns: minmax(200px, 360px) 70px 70px; gap: 3px 10px; align-items: center; margin: 4px 0 8px 6px; }
+.toggles input[type=checkbox] { justify-self: center; }
+h2 { font-size: 1.25em; font-weight: 600; margin: 20px 0 6px; }
+h3 { font-size: 1.05em; font-weight: 600; margin: 18px 0 4px; }
+.muted { color: var(--vscode-descriptionForeground); }
+.small { font-size: 0.9em; }
+.mono { font-family: var(--vscode-editor-font-family); }
+
+button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 5px 12px; border-radius: 2px; cursor: pointer; font-family: inherit; font-size: inherit; }
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button:disabled { opacity: .5; cursor: default; }
+button.link { background: none; color: var(--vscode-textLink-foreground); padding: 2px 0; }
+button.link:hover { text-decoration: underline; background: none; }
+button.add { margin: 8px 0 4px; }
+button.remove { margin-left: auto; padding: 1px 8px; font-size: .9em; }
+button.remove.confirm { background: var(--vscode-inputValidation-errorBackground, #5a1d1d); color: var(--vscode-errorForeground); }
+
+input[type=text], input[type=number], input[type=search], select {
+  background: var(--vscode-input-background); color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--vscode-dropdown-border, rgba(128,128,128,.4)));
+  padding: 3px 6px; font-family: inherit; font-size: inherit; border-radius: 2px; box-sizing: border-box;
+}
+select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); }
+input:focus, select:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+input.invalid { border-color: var(--vscode-inputValidation-errorBorder, #be1100); }
+input[type=checkbox] { accent-color: var(--vscode-button-background); width: 15px; height: 15px; margin: 0; }
+input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--vscode-input-border, rgba(128,128,128,.4)); background: none; }
+.control input[type=text], .control select, .control input[type=number] { width: 100%; }
+.control input.short, .control .inline input.short { width: 110px; flex: none; }
+
+.fields { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: minmax(140px, 230px) minmax(150px, 300px) minmax(160px, 1fr); gap: 4px 16px; align-items: center; padding: 5px 6px; border-radius: 3px; }
+.row:hover { background: var(--vscode-list-hoverBackground); }
+.row .label { overflow-wrap: anywhere; }
+.row .hint { color: var(--vscode-descriptionForeground); font-size: .9em; }
+.row.has-error .hint { color: var(--vscode-errorForeground); }
+.row.inherited:hover .label::after { content: "gametype"; margin-left: 8px; font-size: .78em; padding: 0 5px; border-radius: 3px; border: 1px solid var(--vscode-descriptionForeground); color: var(--vscode-descriptionForeground); }
+.row.inherited .label { color: var(--vscode-descriptionForeground); }
+.row.changed .label::before { content: "●"; color: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d); margin-right: 6px; }
+.inline { display: flex; gap: 6px; align-items: center; }
+.inline.grow input[type=text] { flex: 1; }
+.stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.stack > input { width: 100%; }
+.langs { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; width: 100%; }
+.langs .lang { display: contents; }
+.langs .lang span { color: var(--vscode-descriptionForeground); font-size: .9em; align-self: center; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 3px 12px; grid-column: 2 / 4; }
+.check { display: flex; gap: 6px; align-items: center; }
+.tag { border: 1px solid var(--vscode-descriptionForeground); color: var(--vscode-descriptionForeground); border-radius: 3px; padding: 0 5px; font-size: .82em; white-space: nowrap; font-family: var(--vscode-editor-font-family); }
+
+details.group { border: 1px solid var(--vscode-panel-border, rgba(128,128,128,.3)); border-radius: 4px; margin: 6px 0; padding: 0 8px; }
+details.group > summary { cursor: pointer; padding: 6px 2px; font-weight: 600; list-style-position: outside; }
+details.group > summary .summary { display: inline-flex; gap: 8px; align-items: center; width: calc(100% - 24px); font-weight: 600; }
+details.group[open] > summary { border-bottom: 1px solid var(--vscode-panel-border, rgba(128,128,128,.25)); margin-bottom: 4px; }
+details.group > .fields, details.group > .list, details.group > .row { padding-bottom: 6px; }
+.list { margin: 4px 0 10px; }
+.list .counter { float: right; margin-top: -24px; }
+.values { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) 90px auto; gap: 4px 8px; align-items: center; margin: 4px 0; }
+.values .cell input[type=text], .values .cell input[type=number] { width: 100%; }
+.values .cell.inherited input { color: var(--vscode-descriptionForeground); }
+.values .cell.changed input { border-color: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d); }
+.values button.remove { margin: 0; }
+h4 { font-size: .95em; font-weight: 600; margin: 12px 0 2px 6px; color: var(--vscode-descriptionForeground); text-transform: uppercase; letter-spacing: .03em; }
+.crumb { margin: 14px 0 2px; color: var(--vscode-descriptionForeground); font-size: .9em; font-weight: 600; }
+
+.banner { border-left: 3px solid var(--vscode-editorInfo-foreground); background: var(--vscode-textBlockQuote-background); padding: 8px 12px; margin: 12px 0; position: relative; }
+.banner.error { border-left-color: var(--vscode-editorError-foreground); background: var(--vscode-inputValidation-errorBackground); }
+.banner ul { margin: 6px 0 0; padding-left: 18px; }
+.banner .close { position: absolute; top: 6px; right: 10px; }
+
+.readonly .row .control { opacity: .75; }
+.icon-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; }
+.gt-icon { width: 32px; height: 32px; image-rendering: auto; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 4px; margin-top: 6px; max-width: 420px; }
+.icon-choice { width: 44px; height: 44px; padding: 3px; display: flex; align-items: center; justify-content: center; background: var(--vscode-input-background); border: 1px solid transparent; }
+.icon-choice img { width: 36px; height: 36px; }
+.icon-choice.selected { border-color: var(--vscode-focusBorder); }

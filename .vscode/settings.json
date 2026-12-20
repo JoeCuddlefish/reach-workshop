@@ -1,0 +1,4 @@
+{
+  // Keeps build files and downloads out of Reach Workshop's "This Workspace" lists.
+  "reachWorkshop.excludeFolders": ["build", "CMakeFiles", "node_modules", ".git", ".vs", "dist", "backups", "src", "deps", "rvt-cmake", "rvt-ai-docs", "Halo Map Studio", "test"]
+}
