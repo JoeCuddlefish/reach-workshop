@@ -26,7 +26,7 @@ tells you which tool does what and where to look things up. Read it before your 
 |---|---|---|
 | Make a gametype | `rvt_new_gametype`, then `rvt_compile` | [Gametypes](#make-or-change-a-gametype) |
 | Give a script and its gametype a project in VS Code | `rvt_create_project` | [Projects](#projects) |
-| Change a script | `rvt_decompile` (or their script file), then `rvt_compile` | [Script reference](#script-reference) |
+| Change a script | `rvt_decompile` (or their script file), then `rvt_compile` with `check_only`; [building is up to the user](#a-script-thats-already-linked) | [Script reference](#script-reference) |
 | Change settings (score, time, traits, loadouts, teams…) | `rvt_get_settings`, `rvt_set_settings`; `rvt_settings_schema` for every key | |
 | Copy settings to another gametype | `rvt_copy_settings` | |
 | Put a script into a gametype it wasn't written for | `rvt_fit_script` | [docs/ai-notes.md](docs/ai-notes.md) |
@@ -43,28 +43,66 @@ Every tool, one line each: [docs/tools.md](docs/tools.md). The exact arguments a
 
 ## Make or change a gametype
 
-1. Ask, in one go, where the project should go and whether to add that folder to their VS Code workspace ([Projects](#projects)).
-2. `rvt_new_gametype` from a stock base (`slayer_054.bin` is the plainest), or start from the user's file.
-3. Look up every function you're going to use in the [script reference](#script-reference). Megalo looks like Lua, but it isn't.
-4. `rvt_compile` with `check_only` until there are no errors: they come with line and column, and often a hint.
-5. `rvt_compile` for real, with the settings in the same call if there are any.
-6. `rvt_create_project`, with the answers from step 1.
-7. Put it where the game sees it: `location: built_in` shows up after the menu is refreshed, `saved` only after MCC restarts (File Share
-   uploads from `saved`). Or send it to a running game with `rvt_hot_reload`.
+**Do the work, show one plan, then carry it out.** Write the script and test compile it first: `check_only` saves nothing. Then tell the user what
+you'll do next, with the real names and folders, and ask once: "OK, or change anything?" After a yes, do all of it without more questions, and
+say what you made and how to try it.
 
-Limits: 1024 actions, 512 conditions, 320 triggers, and a fixed file size. `rvt_variant_info` shows how much is used.
+- One question for the whole plan, not one per step. Fill in the defaults below, so they only speak up to change something.
+- If they already said what they want ("make it and put it in my game"), that's the yes: say what you're doing, and do it. Still ask if it would
+  replace a gametype they didn't name.
+- Hot reload only does something while they're in a game, and you can't see whether they are. Offer it: "Are you in a game? I can hot reload it too."
+
+Then see which of these it is. A script is linked if a `.reach.json` file next to it names it as its `script`.
+
+### A new gametype
+
+1. Look up every function you're going to use in the [script reference](#script-reference). Megalo looks like Lua, but it isn't.
+2. Write the script, and test it against a stock gametype (`slayer_054.bin` is the plainest) with `check_only`, until there are no errors: they
+   come with line and column, and often a hint. Pass it as `script`, so there's no file yet. If it uses its own options, traits, widgets or labels,
+   pass them as `settings` in the same call.
+3. Show the plan:
+   - **Project:** the folder for the script and settings. Suggest one, such as next to their other scripts.
+   - **Gametype:** its title, and that it goes in Built-in, where it shows up after the game's menu is refreshed. `saved` (shows up after MCC
+     restarts; File Share uploads from it) or another `folder` if they want that.
+   - **VS Code:** adding the folder to their workspace. Leave it out if they don't use VS Code, or the folder is already in it.
+4. After the yes: save the script in the folder, `rvt_new_gametype` (`location: built_in`), `rvt_compile` for real with the settings, then
+   `rvt_create_project`.
+
+### A script that isn't linked yet
+
+1. Find the gametype that fits best: same or similar name, in the script's folder or in MCC (`mcc_list_files`). Test compile the script against it.
+2. Show the plan: link it to that gametype, and that builds replace the script in it, with the old file backed up every time. If nothing fits,
+   suggest a new gametype in Built-in: `rvt_fit_script` gives it the options, traits, widgets and labels the script needs. Say they can also
+   leave it unlinked. Include the change they asked for, and whether you'll build it.
+3. After the yes: make the change, then `rvt_create_project` (the script as `script_file`, no `folder`). From then on it's linked.
+
+Ask once per chat. If they only have a question about the script, just answer it.
+
+### A script that's already linked
+
+The gametype it builds into may be the one they play, so **the user decides when it changes.**
+
+1. Change the script, and settings in the project's settings file.
+2. `rvt_compile` with `check_only`, until there are no errors. Take `variant`, `settings_file` and `inline_ifs` from the `.reach.json`
+   (`variant`, `settings`, `inline_ifs`), so the check matches the build VS Code makes.
+3. The first time in a chat, say what changed and that it compiles, and ask whether to build it into the gametype, and hot reload it if they're in
+   a game. They can also do it with **Build** or **Build and Hot Reload** in VS Code. After that, keep doing what they chose, without asking.
+
+Build to the project's `output`.
+
+### Limits
+
+1024 actions, 512 conditions, 320 triggers, and a fixed file size. `rvt_variant_info` shows how much is used.
 
 ### Projects
 
 A project is a folder with the script, its settings and a `.reach.json` file that links them to the gametype they build into. Without it, the
 VS Code extension only lists the script with a Link button, and no Build or Hot Reload buttons. So every gametype you make gets one.
 
-- **Ask once, before you start:** where the folder should go (suggest a place, such as next to their other scripts), and whether to add it to
-  their VS Code workspace. Set `add_to_vscode` only if they said yes. If they don't use VS Code, skip that question.
-- The project has its own copy of a gametype that isn't in MCC's folders. From then on compile and hot reload that copy (`gametype` in the
+- Set `add_to_vscode` only if they said yes.
+- The project has its own copy of a gametype that isn't in MCC's folders. From then on use that copy (`gametype` in the
   result), with `settings_file` set to the project's settings file, so your builds match the ones VS Code makes.
 - Settings live in `<name>.reach-settings.json`. VS Code applies it on every build, so change settings there, not only in the gametype.
-- To link a script the user already has, pass it as `script_file` and leave `folder` out.
 
 ## Make or change a map
 

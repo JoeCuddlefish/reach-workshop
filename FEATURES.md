@@ -200,6 +200,8 @@ Python standard library only; stdio JSON-RPC. Every tool that changes or renames
   `rvt_compile` (script + settings → gametype, check-only, hot reload), `rvt_decompile`, `rvt_variant_info`,
   `rvt_hot_reload`, `rvt_install_gametype`, `rvt_compare`, `rvt_make_forge_copy` (one-time; replaces a file
   only with `overwrite`)
+- The AI guide has it write and test compile first, then show one plan (project folder, gametype in Built-in, what gets linked or replaced) and
+  carry it out after one yes. For a linked script, it asks once per chat whether to build and hot reload, then keeps to that.
 - `rvt_create_project`: makes a project folder (script, settings, `.reach.json` link) that the extension lists under
   Projects, or links a script you already have. Can add the folder to the VS Code window used last (`add_to_vscode`).
 - Settings given as a file or text may contain `//` and `/* */` comments and trailing commas.

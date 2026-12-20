@@ -12,18 +12,21 @@ from .protocol import Server, ToolError
 INSTRUCTIONS = """\
 Tools for building Halo: Reach custom gametypes headlessly with ReachVariantTool (RVT).
 
-Typical workflow:
- 1. mcc_list_files(kind="gametypes", location="built_in") to pick a stock base, then
-    rvt_new_gametype(base=..., name=...) to copy it into the workspace.
- 2. rvt_get_settings / rvt_set_settings to read and change settings (JSON; see
-    rvt_settings_schema). rvt_set_settings is a patch: only the keys you pass change.
-    rvt_copy_settings copies settings between gametypes without passing them through you.
- 3. rvt_compile(variant, script_file=...) to compile Megalo script; errors come back with
-    line and column. Nothing is saved unless the compile succeeds.
- 4. rvt_create_project(variant, script_file=..., folder=...) links the script, settings and gametype, so they show up
-    as a project in VS Code. Ask the user where it should go, and whether to add the folder to their VS Code workspace.
- 5. rvt_hot_reload(variant) to send it to MCC (offline, Easy Anti-Cheat off), or
-    rvt_install_gametype to copy it into MCC's saved gametypes.
+Do the work, show one plan, then carry it out: write the script and test compile it (rvt_compile with check_only=true saves
+nothing; errors come with line and column), tell the user what you'll do next with real names and folders, and ask once.
+After a yes, do all of it without more questions. If they already asked for a step, that's the yes: just say you're doing it.
+ - A new gametype: test against a stock one (slayer_054.bin) with the script passed as text. The plan: a project folder for
+   the script (suggest one), the gametype in MCC's built_in folder, and adding the folder to their VS Code workspace. Then
+   save the script, rvt_new_gametype(location="built_in"), rvt_compile for real, rvt_create_project.
+ - A script that isn't linked (no .reach.json next to it names it): the plan is to link it to the gametype that fits best, or
+   a new one in built_in, and that builds save over it (backed up). Then rvt_create_project(variant, script_file=...).
+ - A linked script: change it and test compile it. The first time in a chat, ask whether to build it, and to hot reload it
+   if they're in a game; then keep doing what they chose. The user decides when their gametype changes.
+Settings: rvt_get_settings / rvt_set_settings (JSON; see rvt_settings_schema). rvt_set_settings is a patch: only the keys
+you pass change. rvt_copy_settings copies them between gametypes without passing them through you. A linked script's
+settings are in its project's settings file: change them there.
+rvt_hot_reload(variant) sends a gametype to MCC (offline, Easy Anti-Cheat off); rvt_install_gametype copies it into MCC's
+saved gametypes.
 Maps (.mvar): map_new, map_items, map_edit, map_info, map_check and map_picture make and check maps, for example one to
 test a gametype on. A map loads whatever is on it; what makes a gametype work there (Forge labels, spawn sequences, teams,
 zones, spawn points) depends on that gametype's script. Ask the user, or read the script; don't assume one gametype's rules
@@ -209,7 +212,7 @@ def rvt_new_gametype(base, name, title=None, description=None, location="workspa
              "Make a project: one folder with a script, its settings and a *.reach.json file that links them to the gametype "
              "they build into. The VS Code extension then lists it under Projects, with Build and Hot Reload buttons. Use it "
              "for every gametype you make or take over, once its script compiles; it also links a script the user already "
-             "has. Ask the user first where the project should go, and whether to add that folder to their VS Code workspace. "
+             "has. Tell the user first what it links and where it goes, and get a yes. "
              "A gametype in MCC's built_in or saved folder is linked where it is. Any other (the workspace, a stock file) is "
              "copied into the project folder, and builds go over the copy. Existing settings files are kept. Says whether "
              "the script compiles into the gametype.",
