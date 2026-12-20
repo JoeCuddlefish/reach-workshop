@@ -9,6 +9,7 @@ Thank you to everyone here. None of them made or support Reach Workshop.
 | [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio): `hms-mvar.classic.js`, unchanged | Sopitive | [PolyForm Noncommercial 1.0.0](vscode/reach-workshop/lib/vendor/hms-mvar/LICENSE.md) | `vscode/reach-workshop/lib/vendor/hms-mvar` |
 | Halo Map Studio: the Reach map format, learned from its source | Sopitive | PolyForm Noncommercial 1.0.0 | `mcp/rvt_mcp/mapfile.py` is based on it |
 | [ReachVariantTool](https://github.com/DavidJCobb/ReachVariantEditor): its description of the settings, and its lists of names | DavidJCobb | GPL-3.0 | `vscode/reach-workshop/schemas`, `vscode/reach-workshop/lib/rvtNames.js` |
+| ReachVariantTool's script documentation, by way of [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | DavidJCobb | CC0 | `vscode/reach-workshop/lib/megalo-api.json` |
 | Gametype icons from Halo: Reach, as shown in ReachVariantTool | Microsoft | [Game Content Usage Rules](https://www.xbox.com/en-US/developers/rules) | `vscode/reach-workshop/media/gametype-icons` |
 | [MCC Map & Gametype String Editor](https://github.com/JoeCuddlefish/MCC-Map-Gametype-String-Editor): title rules and the protected file list | JoeCuddlefish | MIT | `mcp/rvt_mcp/mcc_strings.py`, `protected_files.json` |
 

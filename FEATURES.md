@@ -68,6 +68,10 @@ One place to see, edit, build and hot reload gametypes and maps, by hand or with
 - **Filter** button: type text and/or uncheck folders (This Workspace, Saved, Recents, Built-in) to hide them. The text
   lasts until cleared; hidden folders are remembered.
 - **Backups** (bottom of the sidebar): every replaced or renamed file, with Restore.
+- **Restore an Earlier Build…** (right-click a project): puts back a build's gametype with the script and settings that made it. Each
+  build has a button to compare its script with the current one. **Undo changes since the last build** brings back only the script and
+  settings. Both can be undone. Builds from before 0.3.4 only have the gametype.
+- **Get Started** (the Projects view's … menu, or VS Code's Welcome page): a five-step guide. Gametypes and Maps start closed.
 - **Playlists**: MCC's Custom Games Browser playlist (**In MCC now**: each entry's gametype and maps, read from
   `PlaylistVariants.json` in Local Files, files MCC can't find flagged) and **My Playlists** (`*.reach-playlist.json`
   files in the workspace). + makes one (empty, or **Save as My Playlist…** from MCC's current one); click one to edit it;
@@ -104,8 +108,13 @@ Change Title, and **Contents** (read by Sopitive's decoder, below):
   license (PolyForm Noncommercial 1.0.0): Reach Workshop can only be shared noncommercially while it's included.
 
 **Megalo scripts**
-- Syntax highlighting for `.megalo`/`.mgl`; `.lua` files that contain Megalo open as Megalo; works with Unfunkable's
-  Reach Variant Tool extension (`rvt` language and its autocompletion).
+- Syntax highlighting for `.megalo`/`.mgl`; `.rvt` files and `.lua` files that contain Megalo open as Megalo.
+- Suggestions: built-in names by the type before the dot, your own aliases (by type and scope), functions and enums, the values an
+  argument takes, and whole blocks. Only conditions between `if` and `then`.
+- Hover help (what it does, arguments, example, documentation link; for an alias, what it stands for and the comment next to it),
+  argument hints, and Go to Definition (F12). The data is made from rvt-ai-docs by `scripts/generate-api.py`.
+- Works with Unfunkable's Reach Variant Tool extension (`rvt` language): where it suggests built-in names, ours don't show twice.
+  It isn't needed, so setup doesn't install it.
 - Compile check on save: errors and warnings in Problems, on the exact word.
 
 **Projects**

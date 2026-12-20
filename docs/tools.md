@@ -52,5 +52,5 @@ The map tools know nothing about any particular gametype. The person asking says
 | `mcc_read_playlist` | MCC's Custom Games Browser playlist. |
 | `mcc_set_playlist` | Replaces it. |
 | `mcc_fix_playlist` | Points it at files that were renamed. |
-| `mcc_list_backups` | Backups, newest first. |
-| `mcc_restore_backup` | Puts one back. The restore is backed up too. |
+| `mcc_list_backups` | Backups, newest first. With a project's script and gametype: its earlier builds. |
+| `mcc_restore_backup` | Puts one back. A build comes back with the script and settings that made it. The restore is backed up too. |

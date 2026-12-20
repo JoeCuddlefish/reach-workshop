@@ -400,7 +400,9 @@ class BackupsProvider extends BaseProvider {
         return [none];
       }
       return res.backups.map((b) => {
-        const it = new Item(`${b.operation}: ${b.files.map((f) => path.basename(f)).join(", ") || "renames"}`, vscode.TreeItemCollapsibleState.None, { backup: b });
+        // A build's script and settings go with its gametype: the gametype's name says enough.
+        const shown = b.build ? b.files.filter((f) => f !== b.build.script && f !== b.build.settings) : b.files;
+        const it = new Item(`${b.operation}: ${shown.map((f) => path.basename(f)).join(", ") || "renames"}`, vscode.TreeItemCollapsibleState.None, { backup: b });
         it.description = b.created;
         it.iconPath = new vscode.ThemeIcon("history");
         it.tooltip = [b.id, ...b.files].join("\n");

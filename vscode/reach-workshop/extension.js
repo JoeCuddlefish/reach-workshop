@@ -16,6 +16,7 @@ const { SettingsPanel } = require("./lib/settingsForm");
 const diag = require("./lib/diagnostics");
 const schema = require("./lib/schema");
 const alphabetize = require("./lib/alphabetize");
+const languageFeatures = require("./lib/languageFeatures");
 
 const SERVER_SCRIPT = path.join("mcp", "rvt_mcp_server.py");
 const EXCLUDE = "{**/node_modules/**,**/.git/**,**/backups/**}";
@@ -281,6 +282,42 @@ function setStatus(app, scriptFile, text, kind) {
   updateStatusBar(app);
 }
 
+/** "Today 14:05", "Yesterday 9:30" or "Dec 18, 14:05", from a backup's "2026-12-18 14:05:10". */
+function when(created) {
+  const d = new Date(created.replace(" ", "T"));
+  if (isNaN(d)) return created;
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(d)) / 86400000);
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Yesterday ${time}`;
+  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })}, ${time}`;
+}
+
+/** A list of builds, each with a button that compares its script with the current one. */
+function pickBuild(items, project) {
+  return new Promise((resolve) => {
+    const qp = vscode.window.createQuickPick();
+    qp.title = `Restore an earlier build of ${project.name}`;
+    qp.placeholder = "What you have now is backed up first, so you can undo this";
+    qp.items = items;
+    qp.onDidTriggerItemButton((e) => {
+      const copies = Object.entries(e.item.backup.copies);
+      const copy = (copies.find(([file]) => projects.samePath(file, project.script)) || [])[1];
+      if (copy) vscode.commands.executeCommand("vscode.diff", vscode.Uri.file(copy), vscode.Uri.file(project.script), `${path.basename(project.script)}: ${when(e.item.backup.created)} ↔ now`);
+    });
+    qp.onDidAccept(() => {
+      resolve(qp.selectedItems[0]);
+      qp.hide();
+    });
+    qp.onDidHide(() => {
+      resolve(undefined);
+      qp.dispose();
+    });
+    qp.show();
+  });
+}
+
 async function updateStatusBar(app) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || !isScript(editor.document)) {
@@ -524,6 +561,7 @@ function activate(context) {
   };
   app.megaloHint = MEGALO_HINT;
 
+  languageFeatures.register(context);
   const cmd = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, guard(app, fn)));
   playlistsView.register(app, context, cmd, withProgress);
 
@@ -1225,6 +1263,56 @@ function activate(context) {
     return made;
   };
 
+  cmd("reachWorkshop.getStarted", () => vscode.commands.executeCommand("workbench.action.openWalkthrough", `${context.extension.id}#start`, false));
+
+  // Goes back to an earlier build of a project: its gametype, with the script and settings it was made from.
+  cmd("reachWorkshop.restoreBuild", async (target) => {
+    const project = await resolveProject(app, target);
+    if (!project) return undefined;
+    await saveIfDirty(project.script); // so they're in the backup that undoes this
+    if (project.settings) await saveIfDirty(project.settings);
+    const res = await app.client().call("mcc_list_backups", { script: project.script, output: project.output, limit: 100 });
+    const differs = (b) => Object.entries(b.copies || {}).some(([file, copy]) => {
+      try {
+        return [project.script, project.settings].some((f) => f && projects.samePath(f, file)) && !fs.readFileSync(file).equals(fs.readFileSync(copy));
+      } catch {
+        return true; // gone, so there's something to bring back
+      }
+    });
+    const compare = { iconPath: new vscode.ThemeIcon("diff"), tooltip: "Compare its script with yours" };
+    const items = [];
+    if (res.last_build && differs(res.last_build)) {
+      items.push({ label: "$(discard) Undo changes since the last build", description: when(res.last_build.created), detail: "Only the script and settings. The gametype stays.", backup: res.last_build, buttons: [compare] });
+    }
+    if (res.builds.length) items.push({ label: "Earlier builds", kind: vscode.QuickPickItemKind.Separator });
+    for (const b of res.builds) {
+      items.push({ label: `$(history) ${when(b.created)}`, description: b.build ? "gametype, script and settings" : "gametype only", backup: b, buttons: b.build ? [compare] : [] });
+    }
+    if (!items.length) {
+      vscode.window.showInformationMessage(`${project.name} has no earlier builds yet. Every build from now on can be restored.`);
+      return undefined;
+    }
+    const chosen = await pickBuild(items, project);
+    if (!chosen) return undefined;
+    const r = await app.client().call("mcc_restore_backup", { backup_id: chosen.backup.id, output: project.output });
+    const after = () => {
+      app.lastResult.delete(path.resolve(project.script).toLowerCase());
+      updateStatusBar(app);
+      OverviewPanel.refreshAll();
+      app.refreshTrees();
+    };
+    after();
+    vscode.window.showInformationMessage(`Restored ${r.restored.map((f) => path.basename(f)).join(", ")}.`, "Undo").then(
+      guard(app, async (choice) => {
+        if (choice !== "Undo") return;
+        await app.client().call("mcc_restore_backup", { backup_id: r.backup_of_state_before_restore });
+        after();
+        vscode.window.showInformationMessage("Everything is back as it was.");
+      }),
+    );
+    return r;
+  });
+
   cmd("reachWorkshop.restoreBackup", async (item) => {
     const b = item && item.backup;
     if (!b) return;
@@ -1282,6 +1370,8 @@ function activate(context) {
   const maybeMegalo = async (doc) => {
     if (doc.uri.scheme !== "file" || isScript(doc)) return;
     if (doc.languageId === "lua" || doc.languageId === "plaintext") {
+      // .rvt is left to Unfunkable's extension in package.json; without it, the file is ours.
+      if (/\.rvt$/i.test(doc.uri.fsPath)) return void (await vscode.languages.setTextDocumentLanguage(doc, preferredLanguage));
       const linked = await app.projectForScript(doc.uri.fsPath);
       if (linked || (app.config().get("detectMegaloInLua") && MEGALO_HINT.test(doc.getText(new vscode.Range(0, 0, 400, 0))))) {
         await vscode.languages.setTextDocumentLanguage(doc, preferredLanguage);

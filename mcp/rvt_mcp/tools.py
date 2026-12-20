@@ -563,9 +563,20 @@ def rvt_compile(variant, script_file=None, script=None, settings=None, settings_
             script_file.write_text(script, encoding="utf-8")
         elif not Path(script_file).is_file():
             raise ToolError(f"Script file not found: {script_file}")
-        backup = None if check_only else _backup_if_exists("compile", out)
+        backup = None
+        if not check_only and out.is_file():
+            # With the script that made it, if this script's last build did.
+            backup = backups.backup_files("compile", [out], made_by=backups.last_build(script_file, out) if script is None else None)
         ok, report, _ = rvt.apply(path, outputs=[out], settings=settings, script_path=script_file, check_only=check_only,
                                   inline_ifs=inline_ifs)
+    if not ok and backup:
+        backups.discard(backup)  # nothing was saved over it
+        backup = None
+    if ok and not check_only and script is None:
+        try:
+            backups.remember_build(script_file, settings_file, out)
+        except OSError:
+            pass  # the build itself worked
     result = {"path": None if check_only else str(out), "backup": backup, **_report_view(report)}
     if not ok and _hints(report):
         result["hints"] = _hints(report)
@@ -1233,19 +1244,27 @@ def map_picture(map, output=None, camera=None, look_at=None, size=(1280, 720)):
             "objects_outside_playable_space": outside}
 
 
-@server.tool("mcc_list_backups", "List backups made by these tools (newest first).",
-             {"type": "object", "properties": {"limit": {"type": "integer", "default": 20}}})
-def mcc_list_backups(limit=20):
+@server.tool("mcc_list_backups",
+             "List backups made by these tools (newest first). With `script` and `output` (a project's script and gametype), lists that "
+             "project's earlier builds instead. A build's backup has the gametype with the script and settings that made it.",
+             {"type": "object", "properties": {"limit": {"type": "integer", "default": 20}, "script": {"type": "string"},
+                                               "output": {"type": "string"}}})
+def mcc_list_backups(limit=20, script=None, output=None):
+    if (script is None) != (output is None):
+        raise ToolError("Pass script and output together.")
+    if script:
+        return {"backup_folder": str(config.BACKUP_DIR), **backups.list_builds(script, output, limit)}
     return {"backup_folder": str(config.BACKUP_DIR), "backups": backups.list_backups(limit)}
 
 
 @server.tool("mcc_restore_backup",
              "Restore a backup: undo its renames and copy its files back to where they were. The current state is backed up "
-             "first, so a restore can itself be undone.",
-             {"type": "object", "properties": {"backup_id": {"type": "string"}}, "required": ["backup_id"]})
-def mcc_restore_backup(backup_id):
+             "first, so a restore can itself be undone. A build's backup puts back the gametype, its script and its settings together.",
+             {"type": "object", "properties": {"backup_id": {"type": "string"}, "output": {
+                 "type": "string", "description": "For a build: where its gametype goes, if it was renamed since."}}, "required": ["backup_id"]})
+def mcc_restore_backup(backup_id, output=None):
     try:
-        result = backups.restore(backup_id)
+        result = backups.restore(backup_id, output)
     except FileNotFoundError as e:
         raise ToolError(str(e))
     undone = result.get("renames_undone") or []

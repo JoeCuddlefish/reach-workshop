@@ -11,6 +11,7 @@ const jsonPath = require("../lib/jsonPath");
 const projects = require("../lib/project");
 const listing = require("../lib/listing");
 const { buildTree } = require("../lib/folderTree");
+const megalo = require("../lib/megaloLanguage");
 const { validate } = require("./miniValidator");
 
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, "..", "..", ".."));
@@ -178,6 +179,54 @@ async function main() {
       assert.deepStrictEqual(listing.visibleFiles(files, "saved", "").map((f) => f.file_name), ["c.bin", "b.bin", "beta.bin", "a.bin"]);
       assert.deepStrictEqual(listing.visibleFiles(files, "recents", "").map((f) => f.file_name), ["b.bin", "beta.bin", "a.bin", "c.bin"]);
     });
+    await test("script help: every name in the official gametypes is understood", () => {
+      const folder = path.join(TOOLS, "rvt-ai-docs", "examples", "gametypes");
+      if (!fs.existsSync(folder)) return console.log("       (skipped: rvt-ai-docs isn't here)");
+      let total = 0;
+      const missed = [];
+      for (const f of fs.readdirSync(folder)) {
+        const s = megalo.analyze(fs.readFileSync(path.join(folder, f), "utf8"));
+        for (const m of s.masked.matchAll(/(?<![\w.])[A-Za-z_]\w*(?:\[[^\]\n]*\])?(?:\([^()\n]*\))?(?:\.[A-Za-z_]\w*(?:\[[^\]\n]*\])?(?:\([^()\n]*\))?)+/g)) {
+          total++;
+          if (!megalo.resolve(s, m[0], m.index)) missed.push(`${f}: ${m[0]}`);
+        }
+      }
+      assert.ok(total > 10000 && missed.length <= 12, `${missed.length} of ${total}:\n${missed.slice(0, 20).join("\n")}`);
+    });
+
+    await test("script help: aliases, scope, conditions and arguments", () => {
+      /** Reads a script with a | where the cursor is. */
+      const at = (text) => {
+        const offset = text.indexOf("|");
+        return [megalo.analyze(text.replace("|", "")), offset];
+      };
+      const names = (text) => (megalo.suggest(...at(text)) || { items: [] }).items.map((i) => i.name);
+      const head = "alias lives = player.number[0] -- how many are left\nalias ball = global.object[1]\nalias ball_clock = object.timer[0]\nalias ball_clock = script_widget[0]\nenum mode\n a\n b = 3\n c\nend\nfunction reset_all()\n alias inner = 5\nend\n";
+      let n = names(`${head}for each player do\n current_player.|\nend`);
+      assert.ok(n.includes("lives") && n.includes("number") && n.includes("set_biped") && !n.includes("ball_clock") && !n.includes("is_elite"), n.join(" "));
+      n = names(`${head}for each player do\n if current_player.| then\n end\nend`);
+      assert.ok(n.includes("lives") && n.includes("is_elite") && !n.includes("set_biped"), "only conditions between if and then");
+      n = names(`${head}ball.|`);
+      assert.ok(n.includes("ball_clock") && n.includes("attach_to") && !n.includes("lives"), n.join(" "));
+      n = names(`${head}|`);
+      assert.ok(n.includes("ball") && n.includes("mode") && n.includes("reset_all") && n.includes("ball_clock") && !n.includes("lives") && !n.includes("inner"), n.join(" "));
+      assert.deepStrictEqual(names(`${head}global.number[0] = mode.|`), ["a", "b", "c"]);
+      assert.ok(names(`${head}ball.set_shape(|`).slice(0, 4).join() === "none,sphere,cylinder,box");
+      assert.ok(names(`${head}ball.place_at_me(wart|, none, none, 0, 0, 0, none)`).includes("warthog"));
+      for (const quiet of ["-- ball.|", 'game.show_message_to(all_players, none, "ball.|")', "alias ne|"]) assert.deepStrictEqual(names(`${head}${quiet}`), [], quiet);
+
+      const on = (text) => megalo.describe(...at(text));
+      assert.strictEqual(on(`${head}for each player do\n current_player.li|ves = 1\nend`).symbol.note, "how many are left");
+      assert.strictEqual(on(`${head}ball.ball_cl|ock.reset()`).type, "timer");
+      assert.strictEqual(on(`${head}ball_cl|ock.set_text("x")`).type, "widget");
+      assert.strictEqual(on("declare global.number[2] with network priority low = 1 -- the score\nglobal.num|ber[2] = 4").note, "the score");
+      on("alias x = y\nalias y = x\nx|.a = 1"); // aliases of each other: no endless loop
+      const call = megalo.callAt(...at("send_incident(flag_grabbed, current_player, no_player, |"));
+      assert.deepStrictEqual([call.name, call.index, call.entries.length], ["send_incident", 3, 2]);
+      assert.strictEqual(megalo.callAt(...at('current_player.biped.set_waypoint_text("a, (b", |')).index, 1);
+      for (let i = 0; i < head.length; i++) megalo.suggest(megalo.analyze(head.slice(0, i)), i); // half-typed scripts don't throw
+    });
+
     await test("folder tree: follows real folders, goes by the script, and shows nested workspace folders once", () => {
       const C = "C:\\Code";
       const project = { name: "Race", script: `${C}\\Race\\Race.lua`, variant: "D:\\MCC\\Race.bin", output: "D:\\MCC\\Race.bin" };

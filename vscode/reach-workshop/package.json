@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -101,11 +101,13 @@
         },
         {
           "id": "reachWorkshop.gametypes",
-          "name": "Gametypes (.bin)"
+          "name": "Gametypes (.bin)",
+          "visibility": "collapsed"
         },
         {
           "id": "reachWorkshop.maps",
-          "name": "Maps (.mvar)"
+          "name": "Maps (.mvar)",
+          "visibility": "collapsed"
         },
         {
           "id": "reachWorkshop.backups",
@@ -119,13 +121,90 @@
         }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Get Started with Reach Workshop",
+        "description": "Make Halo: Reach gametypes: from a script to a running game.",
+        "steps": [
+          {
+            "id": "folder",
+            "title": "Add your scripts' folder",
+            "description": "Pick the folder your scripts are in, or an empty one to start in.\n[Add Folder](command:reachWorkshop.addWorkspaceFolder)",
+            "media": {
+              "markdown": "media/walkthrough/folder.md"
+            },
+            "completionEvents": [
+              "onCommand:reachWorkshop.addWorkspaceFolder"
+            ]
+          },
+          {
+            "id": "project",
+            "title": "Link a script, or start a new one",
+            "description": "Have a script? Open it, then link it to its gametype.\n[Link This Script](command:reachWorkshop.linkScript)\nStarting from a gametype? Its script and settings are taken out of it for you.\n[New Project from a Gametype](command:reachWorkshop.newProject)",
+            "media": {
+              "markdown": "media/walkthrough/project.md"
+            },
+            "completionEvents": [
+              "onCommand:reachWorkshop.linkScript",
+              "onCommand:reachWorkshop.linkScriptToNew",
+              "onCommand:reachWorkshop.newProject"
+            ]
+          },
+          {
+            "id": "build",
+            "title": "Build and hot reload",
+            "description": "Open the script and press **F5**. **Ctrl+Shift+B** builds without hot reloading.",
+            "media": {
+              "markdown": "media/walkthrough/build.md"
+            },
+            "completionEvents": [
+              "onCommand:reachWorkshop.build",
+              "onCommand:reachWorkshop.buildAndHotReload"
+            ]
+          },
+          {
+            "id": "settings",
+            "title": "Change settings",
+            "description": "Score, time, traits, loadouts and your script's own options.\n[Edit Settings](command:reachWorkshop.editSettings)",
+            "media": {
+              "markdown": "media/walkthrough/settings.md"
+            },
+            "completionEvents": [
+              "onCommand:reachWorkshop.editSettings"
+            ]
+          },
+          {
+            "id": "ai",
+            "title": "Use it with an AI",
+            "description": "Connects the AI tools to the folder that's open.\n[Set Up AI Access](command:reachWorkshop.setUpAiAccess)",
+            "media": {
+              "markdown": "media/walkthrough/ai.md"
+            },
+            "completionEvents": [
+              "onCommand:reachWorkshop.setUpAiAccess"
+            ]
+          }
+        ]
+      }
+    ],
     "viewsWelcome": [
       {
         "view": "reachWorkshop.projects",
-        "contents": "A project ties a gametype to its script and settings files, so you can edit them here and build or hot reload with one click.\n[New Project from a Gametype](command:reachWorkshop.newProject)\nAlready have scripts? Add the folder they're in.\n[Add Folder to Workspace](command:reachWorkshop.addWorkspaceFolder)\nOr pick a gametype in the Gametypes view below and choose New Project."
+        "contents": "A project ties a gametype to its script and settings files, so you can edit them here and build or hot reload with one click.\n[New Project from a Gametype](command:reachWorkshop.newProject)\nAlready have scripts? Add the folder they're in.\n[Add Folder to Workspace](command:reachWorkshop.addWorkspaceFolder)\nNew here? [Get Started](command:reachWorkshop.getStarted)"
       }
     ],
     "commands": [
+      {
+        "command": "reachWorkshop.getStarted",
+        "title": "Get Started",
+        "category": "Reach"
+      },
+      {
+        "command": "reachWorkshop.restoreBuild",
+        "title": "Restore an Earlier Build...",
+        "category": "Reach"
+      },
       {
         "command": "reachWorkshop.addWorkspaceFolder",
         "title": "Add Folder to Workspace...",
@@ -358,6 +437,11 @@
     "menus": {
       "view/title": [
         {
+          "command": "reachWorkshop.getStarted",
+          "when": "view == reachWorkshop.projects",
+          "group": "9_help@1"
+        },
+        {
           "command": "reachWorkshop.addWorkspaceFolder",
           "when": "view == reachWorkshop.projects",
           "group": "navigation@0"
@@ -419,6 +503,11 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "reachWorkshop.restoreBuild",
+          "when": "viewItem == reach.project",
+          "group": "1_build@4"
+        },
         {
           "command": "reachWorkshop.hideFolder",
           "when": "view == reachWorkshop.projects && viewItem == reach.folder",

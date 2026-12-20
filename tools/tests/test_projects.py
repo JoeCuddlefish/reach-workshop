@@ -97,6 +97,57 @@ try:
     (side / "Broken.lua").write_text("for each player do\n   nonsense.here()\nend\n", encoding="utf-8")
     err, r = client.call("rvt_create_project", variant=str(side / "Old Mode.bin"), script_file=str(side / "Broken.lua"))
     check(not err and r["compiles"] is False and r["problems"]["compile"]["errors"], "a script with mistakes: linked, with the errors")
+
+    print("[earlier builds: the gametype with the script and settings that made it]")
+    home = tmp / "builds"
+    home.mkdir()
+    lua, conf, out = home / "B.lua", home / "B.reach-settings.json", home / "B.bin"
+    shutil.copyfile(stock, out)
+    original = out.read_bytes()
+    bodies, outs = {}, {}
+
+    def build(n):
+        lua.write_text(f"-- version {n}\nfor each player do\n   current_player.score = {n}\nend\n", encoding="utf-8")
+        conf.write_text(json.dumps({"metadata": {"title": f"Build {n}"}}), encoding="utf-8")
+        e, v = client.call("rvt_compile", variant=str(out), script_file=str(lua), settings_file=str(conf), output=str(out), inline_ifs=False)
+        assert not e, v
+        bodies[n], outs[n] = (lua.read_text(encoding="utf-8"), conf.read_text(encoding="utf-8")), out.read_bytes()
+        return v["backup"]
+
+    def builds():
+        return client.call("mcc_list_backups", script=str(lua), output=str(out))[1]
+
+    first = build(1)
+    b = builds()
+    check([x["id"] for x in b["builds"]] == [first] and "build" not in b["builds"][0], "a gametype from before the first build has no script")
+    second, third = build(2), build(3)
+    b = builds()
+    check([x["id"] for x in b["builds"]] == [third, second, first] and len(b["builds"][0]["files"]) == 3, "later ones have all three files")
+    check(Path(b["builds"][0]["copies"][str(lua)]).read_text(encoding="utf-8") == bodies[2][0], "the script that made that gametype, not the one that replaced it")
+
+    lua.write_text("for each player do\n   nonsense.here()\nend\n", encoding="utf-8")
+    count = len(client.call("mcc_list_backups", limit=500)[1]["backups"])
+    err, v = client.call("rvt_compile", variant=str(out), script_file=str(lua), output=str(out))
+    check(err and out.read_bytes() == outs[3] and len(client.call("mcc_list_backups", limit=500)[1]["backups"]) == count, "a build that fails leaves no backup")
+    client.call("mcc_restore_backup", backup_id=builds()["last_build"]["id"])
+    check((lua.read_text(encoding="utf-8"), conf.read_text(encoding="utf-8")) == bodies[3] and out.read_bytes() == outs[3], "back to the last build's script; the gametype stays")
+
+    renamed = home / "Renamed.bin"
+    out.rename(renamed)
+    err, v = client.call("mcc_restore_backup", backup_id=second, output=str(renamed))
+    check(not err and renamed.read_bytes() == outs[1] and lua.read_text(encoding="utf-8") == bodies[1][0] and not out.exists(), "restored under the gametype's new name")
+    err, undo = client.call("mcc_restore_backup", backup_id=v["backup_of_state_before_restore"])
+    check(not err and renamed.read_bytes() == outs[3] and lua.read_text(encoding="utf-8") == bodies[3][0], "and undone")
+    client.call("mcc_restore_backup", backup_id=second, output=str(renamed))
+    out = renamed
+    again = build(4)
+    files_now = {Path(f).name: Path(c).read_text(encoding="utf-8") for f, c in builds()["builds"][0]["copies"].items() if not f.endswith(".bin")}
+    check(files_now == {"B.lua": bodies[1][0], "B.reach-settings.json": bodies[1][1]}, "a build after a restore backs up the restored script")
+    out.write_bytes(original)
+    changed = build(5)
+    check("build" not in next(x for x in builds()["builds"] if x["id"] == changed), "a gametype changed by something else isn't paired with the wrong script")
+    err, v = client.call("mcc_list_backups", script=str(lua))
+    check(err, "script without output is refused")
 finally:
     client.close()
 

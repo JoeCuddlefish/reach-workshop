@@ -162,6 +162,97 @@ async function run() {
     assert.strictEqual(vscode.languages.getDiagnostics(settingsDoc.uri).filter((x) => x.source === "Reach settings").length, 0);
   });
 
+  await test("Restore an Earlier Build puts the gametype, script and settings back together, and Undo reverses it", async () => {
+    const read = (f) => fs.readFileSync(f);
+    const before = [project.script, project.settings, project.output].map(read);
+    await editAndSave(scriptDoc, (t) => `-- a later version\n${t}`);
+    await editAndSave(settingsDoc, (t) => t.replace('"Built in VS Code"', '"Later build"'));
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: project.file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+    const later = [project.script, project.settings, project.output].map(read);
+
+    const w = vscode.window;
+    const original = { createQuickPick: w.createQuickPick, info: w.showInformationMessage };
+    let offered;
+    let undo;
+    const undone = new Promise((resolve) => (undo = resolve));
+    try {
+      w.createQuickPick = () => {
+        const on = {};
+        return {
+          onDidTriggerItemButton() {},
+          onDidAccept: (f) => (on.accept = f),
+          onDidHide: (f) => (on.hide = f),
+          hide: () => on.hide(),
+          dispose() {},
+          show() {
+            offered = this.items.filter((i) => i.backup);
+            this.selectedItems = [offered.find((i) => i.backup.build)];
+            on.accept();
+          },
+        };
+      };
+      w.showInformationMessage = async (text, ...buttons) => {
+        if (/^Everything is back/.test(text)) undo();
+        return buttons.includes("Undo") ? "Undo" : undefined;
+      };
+      let restored;
+      const client = api.app.client();
+      const call = client.call.bind(client);
+      client.call = async (name, args) => {
+        const result = await call(name, args);
+        if (name === "mcc_restore_backup" && !restored) restored = [project.script, project.settings, project.output].map(read);
+        return result;
+      };
+      try {
+        await vscode.commands.executeCommand("reachWorkshop.restoreBuild", { projectFile: project.file });
+        await undone;
+      } finally {
+        delete client.call;
+      }
+      assert.ok(!offered.some((i) => /Undo changes/.test(i.label)), "nothing has changed since the last build");
+      restored.forEach((data, i) => assert.ok(data.equals(before[i]), `file ${i} wasn't restored`));
+      [project.script, project.settings, project.output].map(read).forEach((data, i) => assert.ok(data.equals(later[i]), `file ${i} wasn't undone`));
+    } finally {
+      w.createQuickPick = original.createQuickPick;
+      w.showInformationMessage = original.info;
+    }
+    await waitFor("the open script to show what's on disk", () => scriptDoc.getText().startsWith("-- a later version"));
+  });
+
+  await test("scripts get suggestions, hover help, argument hints and Go to Definition", async () => {
+    const file = path.join(ws, "help.megalo");
+    const text = "alias lives = player.number[0] -- how many are left\nfor each player do\n   current_player.lives = 3\n   current_player.biped.set_shape(sphere, 5)\nend\n";
+    fs.writeFileSync(file, text);
+    const doc = await vscode.workspace.openTextDocument(file);
+    const at = (s, plus = 0) => doc.positionAt(text.indexOf(s) + plus);
+    const run = (what, ...args) => vscode.commands.executeCommand(`vscode.execute${what}`, doc.uri, ...args);
+    const labels = (await run("CompletionItemProvider", at("current_player.lives", 15), ".")).items.map((i) => i.label);
+    assert.ok(labels.includes("lives") && labels.includes("biped") && !labels.includes("is_elite"), labels.join(" "));
+    const hovers = await run("HoverProvider", at("current_player.lives", 17));
+    const shown = hovers.flatMap((h) => h.contents.map((c) => c.value)).join("\n");
+    assert.ok(/player\.number\[0\]/.test(shown) && /how many are left/.test(shown), shown);
+    const help = await run("SignatureHelpProvider", at("sphere, 5", 8), ",");
+    assert.ok(/set_shape/.test(help.signatures[0].label) && help.signatures[0].parameters.length > 1 && help.activeParameter === 1, JSON.stringify(help).slice(0, 300));
+    const [def] = await run("DefinitionProvider", at("current_player.lives", 17));
+    assert.strictEqual(def.range.start.line, 0);
+    const rvt = path.join(ws, "empty.rvt");
+    fs.writeFileSync(rvt, "");
+    await vscode.workspace.openTextDocument(rvt);
+    await waitFor(".rvt to open as a script", () => vscode.workspace.textDocuments.find((d) => projects.samePath(d.uri.fsPath, rvt) && d.languageId === "megalo"), 10000);
+    fs.unlinkSync(file);
+    fs.unlinkSync(rvt);
+  });
+
+  await test("the first-run guide only has commands and pages that exist", async () => {
+    const all = await vscode.commands.getCommands(true);
+    for (const s of ext.packageJSON.contributes.walkthroughs[0].steps) {
+      assert.ok(fs.existsSync(path.join(ext.extensionPath, s.media.markdown)), s.media.markdown);
+      for (const m of [...s.description.matchAll(/command:([\w.]+)/g), ...s.completionEvents.join(" ").matchAll(/onCommand:([\w.]+)/g)]) assert.ok(all.includes(m[1]), m[1]);
+    }
+    await vscode.commands.executeCommand("reachWorkshop.getStarted");
+  });
+
   await test("Build and Hot Reload sends it to the (test) hot reload folder", async () => {
     const mglo = path.join(cfg.profile, "AppData", "LocalLow", "MCC", "Temporary", "HaloReach", "HotReload", ".mglo");
     if (fs.existsSync(mglo)) fs.unlinkSync(mglo);
