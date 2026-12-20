@@ -1149,6 +1149,55 @@ function activate(context) {
   cmd("reachWorkshop.linkScript", (target) => linkScript(target, null));
   cmd("reachWorkshop.linkScriptToNew", (target) => linkScript(target, "new"));
 
+  /**
+   * Offers to link scripts that sit next to a gametype of the same name, for example ones an AI made. Asked once per
+   * script; after that they're still under "Scripts not linked yet".
+   */
+  const offerLinks = async () => {
+    if (!app.toolsFolder()) return null;
+    const KEY = "reachWorkshop.linkOffered";
+    const asked = context.globalState.get(KEY, []);
+    const linked = (await app.findProjects()).filter((p) => p.project).map((p) => p.project.script);
+    const pairs = (await projectsView.unlinkedScripts(linked))
+      .map((script) => ({ script, variant: projects.neighbourGametype(script) }))
+      .filter((p) => p.variant && !asked.includes(p.script.toLowerCase()));
+    if (!pairs.length) return null;
+    await context.globalState.update(KEY, [...asked, ...pairs.map((p) => p.script.toLowerCase())].slice(-500));
+    const one = pairs.length === 1 ? pairs[0] : null;
+    const names = pairs.slice(0, 3).map((p) => path.basename(p.script)).join(", ") + (pairs.length > 3 ? "…" : "");
+    const choice = one
+      ? await vscode.window.showInformationMessage(
+          `${path.basename(one.script)} isn't linked to ${path.basename(one.variant)} yet. Link them, to build and hot reload from here?`,
+          "Link",
+          "Pick Another Gametype…",
+        )
+      : await vscode.window.showInformationMessage(`${pairs.length} scripts aren't linked to the gametypes next to them yet: ${names}. Link them, to build and hot reload from here?`, "Link All");
+    if (one && choice === "Pick Another Gametype…") return linkScript({ scriptPath: one.script }, null);
+    if (!choice) return null;
+    const made = await withProgress(one ? `Linking ${path.basename(one.script)}…` : `Linking ${pairs.length} scripts…`, async () => {
+      const out = [];
+      for (const p of pairs) {
+        try {
+          out.push(await app.client().call("rvt_create_project", { variant: p.variant, script_file: p.script }));
+        } catch (e) {
+          out.push({ script: p.script, error: errorText(e) });
+        }
+      }
+      return out;
+    });
+    app.invalidateProjects();
+    projectsView.refresh();
+    updateStatusBar(app);
+    const bad = made.filter((r) => r.error || !r.compiles);
+    if (bad.length) {
+      const what = bad.map((r) => `${path.basename(r.script)}: ${r.error || "linked, but it doesn't compile into that gametype"}`).join("; ");
+      vscode.window.showWarningMessage(`${what}. Build shows the errors.`);
+    } else {
+      vscode.window.showInformationMessage(`Linked. ${made.length === 1 ? "It's" : "They're"} under Projects now. F5 in the script builds and hot reloads.`);
+    }
+    return made;
+  };
+
   cmd("reachWorkshop.restoreBackup", async (item) => {
     const b = item && item.backup;
     if (!b) return;
@@ -1286,6 +1335,16 @@ function activate(context) {
     );
   }
 
+  // Adding a folder to a window can restart every extension instead of sending this event, so it's also done at startup.
+  const offerLinksSoon = () => setTimeout(() => offerLinks().catch((e) => app.log.warn(`Offering to link scripts: ${errorText(e)}`)), 2500);
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders((e) => {
+      app.refreshTrees();
+      if (e.added.length) offerLinksSoon();
+    }),
+  );
+  offerLinksSoon();
+
   updateStatusBar(app);
   if (app.toolsFolder()) {
     setTimeout(() => {
@@ -1293,7 +1352,7 @@ function activate(context) {
       Promise.resolve(go).catch((e) => app.log.warn(`Alphabetize at startup: ${errorText(e)}`));
     }, 2000);
   }
-  return { app, refreshSchema: (opts) => refreshSchema(app, opts), allFiles: () => allFiles(app) };
+  return { app, offerLinks, refreshSchema: (opts) => refreshSchema(app, opts), allFiles: () => allFiles(app) };
 }
 
 function deactivate() {}

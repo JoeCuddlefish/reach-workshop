@@ -201,5 +201,18 @@ function rankGametypes(scriptPath, candidates) {
     .sort((a, b) => b.score - a.score || String(a.info.title || a.info.file_name).localeCompare(String(b.info.title || b.info.file_name)));
 }
 
+/** The gametype in the same folder with the same file name as a script (My Mode.lua, My Mode.bin), or null. */
+function neighbourGametype(script) {
+  const dir = path.dirname(script);
+  const want = (path.basename(script).replace(/\.[^.]+$/, "") + ".bin").toLowerCase();
+  try {
+    const hit = fs.readdirSync(dir).find((f) => f.toLowerCase() === want);
+    return hit ? path.join(dir, hit) : null;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
+  neighbourGametype,
   titleFileName, load, create, link, retarget, portable, samePath, safeName, matchScore, rankGametypes, nameWords, PROJECT_SUFFIX, SETTINGS_SUFFIX };

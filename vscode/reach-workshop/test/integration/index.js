@@ -413,6 +413,46 @@ async function run() {
     assert.strictEqual((await api.app.client().call("rvt_variant_info", { variant: made })).title, "Second Script Test");
   });
 
+  await test("offers to link a script to the gametype next to it, once", async () => {
+    const dir = path.join(ws, "Added Folder");
+    fs.mkdirSync(dir);
+    const lua = path.join(dir, "My Mode.lua");
+    fs.copyFileSync(path.join(ws, "some script.lua"), lua);
+    fs.copyFileSync(cfg.reference, path.join(dir, "My Mode.bin"));
+    const other = path.join(dir, "No Gametype.lua");
+    fs.copyFileSync(lua, other);
+    const w = vscode.window;
+    const original = { info: w.showInformationMessage, warn: w.showWarningMessage };
+    const seen = [];
+    let again;
+    try {
+      w.showInformationMessage = async (message, ...buttons) => {
+        seen.push(message);
+        return buttons.includes("Link") ? "Link" : undefined;
+      };
+      w.showWarningMessage = async (message) => void seen.push(`WARNING ${message}`);
+      await waitFor("the offer", async () => (await api.offerLinks()) || seen.length);
+      const count = seen.length;
+      fs.renameSync(path.join(dir, "My Mode.reach.json"), path.join(dir, "gone.json"));
+      api.app.invalidateProjects();
+      again = await api.offerLinks();
+      assert.strictEqual(seen.length, count, "asked twice about the same script");
+      fs.renameSync(path.join(dir, "gone.json"), path.join(dir, "My Mode.reach.json"));
+    } finally {
+      w.showInformationMessage = original.info;
+      w.showWarningMessage = original.warn;
+    }
+    assert.strictEqual(again, null);
+    assert.ok(/^My Mode\.lua isn't linked to My Mode\.bin/.test(seen[0]), seen.join(" / "));
+    assert.ok(!fs.existsSync(path.join(dir, "No Gametype.reach.json")), "linked a script with no gametype next to it");
+    api.app.invalidateProjects();
+    const p = await waitFor("the linked project", () => api.app.projectForScript(lua));
+    assert.ok(projects.samePath(p.output, path.join(dir, "My Mode.bin")) && fs.existsSync(p.settings), JSON.stringify(p.data));
+    const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: p.file });
+    assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
+    fs.rmSync(other);
+  });
+
   await test("Default settings: a new gametype gets what the script uses; real mistakes are warned about", async () => {
     const w = vscode.window;
     const original = { pick: w.showQuickPick, input: w.showInputBox, warn: w.showWarningMessage, info: w.showInformationMessage };

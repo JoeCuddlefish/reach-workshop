@@ -60,6 +60,8 @@ Already have a script? Click 🔗 next to it under **Scripts not linked yet** (o
 
 Before linking, it checks that the script compiles into the gametype. A script can only use the options, player traits, stats, HUD widgets and Forge labels its gametype defines (in RVT, those live in the gametype, not the code), so an existing script needs the gametype it was written for; if it doesn't fit, you see the errors and can pick another gametype or link anyway.
 
+If a script sits next to a gametype with the same file name, you're offered the link when you add the folder or open VS Code. You're asked once per script.
+
 It writes `<script name>.reach.json` next to the script, so several scripts can share one folder.
 
 The game only ever sees the files in MCC's folders. Your project folder can be anywhere. Builds go to `output`, and every file a build replaces is backed up first. Hot reload doesn't need the gametype installed: it sends the build straight to the game.

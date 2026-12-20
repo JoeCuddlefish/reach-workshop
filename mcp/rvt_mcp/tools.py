@@ -6,7 +6,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from . import __version__, backups, config, hotreload, map_edit, mapfile, mapstudio, mcc_strings, playlists, rvt, jsonc, script_fit
+from . import __version__, backups, config, hotreload, map_edit, mapfile, mapstudio, mcc_strings, playlists, projects, rvt, jsonc, script_fit
 from .protocol import Server, ToolError
 
 INSTRUCTIONS = """\
@@ -20,7 +20,9 @@ Typical workflow:
     rvt_copy_settings copies settings between gametypes without passing them through you.
  3. rvt_compile(variant, script_file=...) to compile Megalo script; errors come back with
     line and column. Nothing is saved unless the compile succeeds.
- 4. rvt_hot_reload(variant) to send it to MCC (offline, Easy Anti-Cheat off), or
+ 4. rvt_create_project(variant, script_file=..., folder=...) links the script, settings and gametype, so they show up
+    as a project in VS Code. Ask the user where it should go, and whether to add the folder to their VS Code workspace.
+ 5. rvt_hot_reload(variant) to send it to MCC (offline, Easy Anti-Cheat off), or
     rvt_install_gametype to copy it into MCC's saved gametypes.
 Maps (.mvar): map_new, map_items, map_edit, map_info, map_check and map_picture make and check maps, for example one to
 test a gametype on. A map loads whatever is on it; what makes a gametype work there (Forge labels, spawn sequences, teams,
@@ -194,7 +196,114 @@ def rvt_new_gametype(base, name, title=None, description=None, location="workspa
     ok, report, _ = rvt.apply(src, outputs=[out], settings={"metadata": meta} if meta else None)
     if not ok:
         raise ToolError("Couldn't create the gametype.", _report_view(report))
-    return {"path": str(out), "base": str(src), "backup_of_overwritten_file": backup, **_report_view(report)}
+    return {"path": str(out), "base": str(src), "backup_of_overwritten_file": backup, **_report_view(report),
+            "next": "Once its script compiles, make it a project with rvt_create_project, so it shows up in VS Code."}
+
+
+@server.tool("rvt_create_project",
+             "Make a project: one folder with a script, its settings and a *.reach.json file that links them to the gametype "
+             "they build into. The VS Code extension then lists it under Projects, with Build and Hot Reload buttons. Use it "
+             "for every gametype you make or take over, once its script compiles; it also links a script the user already "
+             "has. Ask the user first where the project should go, and whether to add that folder to their VS Code workspace. "
+             "A gametype in MCC's built_in or saved folder is linked where it is. Any other (the workspace, a stock file) is "
+             "copied into the project folder, and builds go over the copy. Existing settings files are kept. Says whether "
+             "the script compiles into the gametype.",
+             {"type": "object", "properties": {
+                 "variant": VARIANT_ARG,
+                 "script_file": {"type": "string", "description": "The script. Copied into `folder` if it's somewhere else. Default: the "
+                                 "gametype's own script, decompiled."},
+                 "folder": {"type": "string", "description": "Project folder, made if needed. Default: the folder the script is in."},
+                 "name": {"type": "string", "description": "Project name, used for its files. Default: the script's file name, else the folder's."},
+                 "settings_file": {"type": "string", "description": "Settings to apply on every build, as JSON; copied into the project. "
+                                   "Default: all of the gametype's settings."},
+                 "inline_ifs": {"type": "boolean", "description": "The compiler option this project builds with, if the script needs one."},
+                 "add_to_vscode": {"type": "boolean", "default": False, "description": "Add the folder to the VS Code window used last. "
+                                   "Only if the user said yes."},
+                 "overwrite": {"type": "boolean", "default": False, "description": "Replace files already in the folder (backed up first)."},
+             }, "required": ["variant"]})
+def rvt_create_project(variant, script_file=None, folder=None, name=None, settings_file=None, inline_ifs=None, add_to_vscode=False,
+                       overwrite=False):
+    source = _resolve_variant(variant)
+    script = Path(script_file).resolve() if script_file else None
+    if script and not script.is_file():
+        raise ToolError(f"Script file not found: {script_file}")
+    if not script and not folder:
+        raise ToolError("Pass script_file, folder, or both.")
+    if folder:
+        home = Path(folder)
+        home = (home if home.is_absolute() else config.WORKSPACE / home).resolve()
+    else:
+        home = script.parent
+    if home.exists() and not home.is_dir():
+        raise ToolError(f"{home} is a file, not a folder.")
+    name = projects.safe_name(name or (script.stem if script else home.name))
+    if not name:
+        raise ToolError("That name has no usable characters.")
+
+    # Where everything goes, and what is in the way: nothing is written until all of it is fine.
+    project_file = home / (name + projects.PROJECT_SUFFIX)
+    settings_out = home / (name + projects.SETTINGS_SUFFIX)
+    script_out = home / script.name if script else home / (name + ".megalo")
+    in_mcc = [f.resolve() for f in (config.builtin_folder("gametypes"), config.saved_folder("gametypes")) if f]
+    stays = not mcc_strings.is_protected(source) and (source.parent in in_mcc or source.is_relative_to(home))
+    gametype = source if stays else home / (name + ".bin")
+    if mcc_strings.is_protected(gametype):
+        raise ToolError(f"{gametype.name} is a stock MCC file name; pick another project name.")
+    new_settings = None
+    if settings_file:
+        new_settings = Path(settings_file).resolve()
+        if not isinstance(_load_settings_arg(None, new_settings), dict):
+            raise ToolError("Settings must be a JSON object.")
+        if new_settings == settings_out:
+            new_settings = None  # already in place
+    replaced = [project_file]
+    if script != script_out:
+        replaced.append(script_out)
+    if gametype != source:
+        replaced.append(gametype)
+    if new_settings:
+        replaced.append(settings_out)
+    replaced = [p for p in replaced if p.exists()]
+    if replaced and not overwrite:
+        raise ToolError(f"Already in {home}: {', '.join(p.name for p in replaced)}. Pick another name or folder, or pass "
+                        "overwrite=true to replace them (backed up first).")
+    exported = source_text = None
+    try:
+        if not script:
+            source_text, _ = rvt.decompile(source)
+        if not new_settings and not settings_out.exists():
+            exported = {k: v for k, v in rvt.export_settings(source)[0].items() if k != "advanced"}
+    except rvt.RVTError as e:
+        raise ToolError(str(e), _report_view(e.report))
+
+    backup = _backup_if_exists("create_project", *replaced)
+    home.mkdir(parents=True, exist_ok=True)
+    if source_text is not None:
+        script_out.write_text(source_text, encoding="utf-8")
+    elif script != script_out:
+        shutil.copyfile(script, script_out)
+    if gametype != source:
+        shutil.copyfile(source, gametype)
+    if new_settings:
+        shutil.copyfile(new_settings, settings_out)
+    elif exported is not None:
+        settings_out.write_text(json.dumps(exported, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    projects.write(project_file, name, gametype, script_out, settings_out, gametype, inline_ifs)
+
+    ok, report, _ = rvt.apply(gametype, outputs=[gametype], settings=_load_settings_arg(None, settings_out), script_path=script_out,
+                              check_only=True, inline_ifs=inline_ifs)
+    result = {"project_file": str(project_file), "folder": str(home), "script": str(script_out), "settings": str(settings_out),
+              "gametype": str(gametype), "backup": backup, "compiles": bool(ok)}
+    if not ok:
+        result["problems"] = _report_view(report)
+        if _hints(report):
+            result["hints"] = _hints(report)
+    if gametype != source:
+        result["note"] = (f"Builds go to the project's own copy. Change and hot reload {gametype}, not {source}. The gametype isn't in "
+                          "MCC's menus from there; rvt_install_gametype copies it to saved.")
+    if add_to_vscode:
+        result["vscode"] = projects.add_to_vscode(home)
+    return result
 
 
 @server.tool("rvt_fit_script",

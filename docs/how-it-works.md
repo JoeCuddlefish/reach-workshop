@@ -20,6 +20,7 @@ The extension is a client of the same server an AI uses, so both get the same re
 | `config.py` | Where MCC, ReachVariantTool and the other folders are |
 | `rvt.py` | Runs ReachVariantTool and reads its report |
 | `script_fit.py` | Works out what a script needs from its gametype |
+| `projects.py` | Writes project files, and adds folders to VS Code |
 | `hotreload.py` | Converts a gametype to the file that MCC hot reloads |
 | `mapfile.py` | Reads and writes map files, bit by bit |
 | `map_edit.py` | The map tools' rules: finding, changing and checking objects |
@@ -76,6 +77,7 @@ They work on copies in a temp folder, and need MCC and what setup downloads. The
 | Run | What it checks |
 |---|---|
 | `python tools\tests\test_maps.py` | Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, and each map tool works |
+| `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |
 | `node vscode\reach-workshop\test\unit.js` | The extension's own parts, against the real server |
 | `node vscode\reach-workshop\test\run-integration.js` | The extension inside a separate, throwaway VS Code |
 | `tools\tests\roundtrip_json.py` | Settings survive export and import, for a folder of gametypes |

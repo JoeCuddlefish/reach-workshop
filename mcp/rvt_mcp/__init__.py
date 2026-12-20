@@ -5,4 +5,4 @@ decompile), MCC hot reload (ported from Universal Gametype Editor), and the MCC 
 Gametype String Editor's file tools.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

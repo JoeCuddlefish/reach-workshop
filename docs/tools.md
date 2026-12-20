@@ -1,6 +1,6 @@
 # The tools
 
-All 31 tools of the `rvt` MCP server. Each tool's own description has its exact arguments.
+All 32 tools of the `rvt` MCP server. Each tool's own description has its exact arguments.
 
 Every tool that replaces or renames a file backs it up first. MCC's own files are protected.
 
@@ -9,6 +9,7 @@ Every tool that replaces or renames a file backs it up first. MCC's own files ar
 | Tool | What it does |
 |---|---|
 | `rvt_new_gametype` | Makes a gametype from a copy of another, such as `slayer_054.bin`. Goes to the workspace, or straight into MCC. |
+| `rvt_create_project` | Puts a script, its settings and its gametype in one linked folder, which VS Code lists under Projects. Can add the folder to your VS Code workspace. |
 | `rvt_variant_info` | Title, authors, space used, and counts of everything in the script against its limits. |
 | `rvt_decompile` | Gets the script out of a gametype. |
 | `rvt_compile` | Compiles a script into a gametype, with settings in the same step if you like. Errors have line and column. Nothing is saved unless it compiles. |

@@ -1,6 +1,7 @@
 """Locations of tools and MCC folders. Every path can be overridden with an environment variable."""
 import os
 import re
+import shutil
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -100,6 +101,21 @@ def saved_folder(kind):
 def downloaded_folder(kind):
     sub = "GameType" if kind == "gametypes" else "Map"
     return MCC_LOCALLOW / "Temporary" / "UserContent" / "HaloReach" / sub
+
+
+def vscode_exe():
+    """VS Code's Code.exe, or None. REACH_VSCODE_EXE overrides it."""
+    if os.environ.get("REACH_VSCODE_EXE"):
+        p = Path(os.environ["REACH_VSCODE_EXE"])
+        return p if p.is_file() else None
+    candidates = []
+    command = shutil.which("code.cmd") or shutil.which("code")
+    if command:
+        candidates.append(Path(command).resolve().parent.parent / "Code.exe")
+    for root, sub in (("LOCALAPPDATA", "Programs"), ("ProgramFiles", "")):
+        if os.environ.get(root):
+            candidates.append(Path(os.environ[root]) / sub / "Microsoft VS Code" / "Code.exe")
+    return next((c for c in candidates if c.is_file()), None)
 
 
 HOT_RELOAD_DIRS = {

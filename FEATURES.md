@@ -118,6 +118,8 @@ Change Title, and **Contents** (read by Sopitive's decoder, below):
     question: Edit Settings and the AI tools work on that file).
   - Before linking, checks the script compiles into the gametype. A script can only use the options, traits, stats,
     HUD widgets and Forge labels its gametype defines, so if it doesn't fit you get the errors and Pick Another / Link Anyway.
+- **Offers to link** a script that sits next to a gametype with the same file name, when you add its folder or open VS Code.
+  Asked once per script.
 - **Link Script to a New Gametype**: the same, straight to making a new one (Built-in or Saved, start from, title).
 - Making a new gametype, the "start from" list begins with **Default settings** (a copy of MCC's stock Slayer: the game's
   default settings, every map, empty description; change it with `reachWorkshop.defaultGametype`), then Browse, then
@@ -185,7 +187,7 @@ and other agents.
 
 ---
 
-## AI tools (MCP server, 31 tools)
+## AI tools (MCP server, 32 tools)
 
 Python standard library only; stdio JSON-RPC. Every tool that changes or renames a file backs it up first.
 
@@ -193,6 +195,8 @@ Python standard library only; stdio JSON-RPC. Every tool that changes or renames
   `rvt_compile` (script + settings → gametype, check-only, hot reload), `rvt_decompile`, `rvt_variant_info`,
   `rvt_hot_reload`, `rvt_install_gametype`, `rvt_compare`, `rvt_make_forge_copy` (one-time; replaces a file
   only with `overwrite`)
+- `rvt_create_project`: makes a project folder (script, settings, `.reach.json` link) that the extension lists under
+  Projects, or links a script you already have. Can add the folder to the VS Code window used last (`add_to_vscode`).
 - Settings given as a file or text may contain `//` and `/* */` comments and trailing commas.
 - Compile errors that fail a known way carry `hints`: missing widgets/traits/labels point at `rvt_fit_script`; over
   the action or condition limit suggests the other inline-ifs setting. They cost nothing until the error happens.
