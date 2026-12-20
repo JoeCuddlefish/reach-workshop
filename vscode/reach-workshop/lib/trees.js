@@ -4,6 +4,7 @@ const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
 const projects = require("./project");
+const folderTree = require("./folderTree");
 
 const LOCATIONS = [
   { id: "saved", label: "Saved (My Files)", icon: "folder-library", tip: "Your MCC Local Files. Only these can be uploaded to File Share." },
@@ -94,6 +95,60 @@ class BaseProvider {
 }
 
 class ProjectsProvider extends BaseProvider {
+  constructor(app) {
+    super(app);
+    this.filter = "";
+    this.last = null; // the last lists read from disk, so typing a filter doesn't read them again
+    this.useLast = false;
+  }
+
+  /** Shows only projects and scripts whose name or folder contains every word of the text. */
+  setFilter(text) {
+    this.filter = String(text || "").trim();
+    this.useLast = !!this.last;
+    this._emitter.fire(undefined);
+  }
+
+  refresh() {
+    this.useLast = false;
+    super.refresh();
+  }
+
+  /** Folders moved to the Hidden folders group, and which rows were opened or closed, are remembered. */
+  hiddenFolders() {
+    return this.app.context.globalState.get("reachWorkshop.hiddenProjectFolders", []);
+  }
+
+  async setFolderHidden(dir, hide) {
+    const rest = this.hiddenFolders().filter((f) => !projects.samePath(f, dir));
+    await this.app.context.globalState.update("reachWorkshop.hiddenProjectFolders", hide ? [...rest, dir] : rest);
+    this.useLast = !!this.last;
+    this._emitter.fire(undefined);
+  }
+
+  rememberOpen(item, open) {
+    if (this.filter || !item.openKey) return;
+    const state = this.app.context.workspaceState;
+    state.update("reachWorkshop.openRows", { ...state.get("reachWorkshop.openRows", {}), [item.openKey]: open });
+  }
+
+  /** A row that opens. Every filter text gets its own id, so matches show opened without changing what's remembered. */
+  openable(label, openKey, openAtFirst, extra) {
+    const saved = this.app.context.workspaceState.get("reachWorkshop.openRows", {})[openKey];
+    const open = this.filter ? openAtFirst : saved === undefined ? openAtFirst : saved;
+    const item = new Item(label, open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed, { openKey, ...extra });
+    item.id = `${openKey}|${this.filter}`;
+    return item;
+  }
+
+  async lists() {
+    if (this.useLast) return this.last;
+    const found = await this.app.findProjects();
+    const scripts = await this.unlinkedScripts(found.filter((p) => p.project).map((p) => p.project.script));
+    this.last = { found, scripts };
+    return this.last;
+  }
+
   /** "next to the project", "Built-in", "Saved (My Files)", or the folder's name. */
   whereLabel(file, dir) {
     const folder = path.dirname(file);
@@ -108,7 +163,8 @@ class ProjectsProvider extends BaseProvider {
 
   async getChildren(item) {
     if (item) {
-      if (item.scriptsGroup) return item.scripts.map((f) => this.scriptItem(f));
+      if (item.folder) return this.folderRows(item.folder);
+      if (item.hiddenGroup) return item.hiddenGroup.map((f) => this.folderItem(f));
       if (!item.project) return [];
       const p = item.project;
       // One gametype row when builds save over the gametype they start from; two when they don't.
@@ -137,34 +193,50 @@ class ProjectsProvider extends BaseProvider {
           return child;
         });
     }
-    const found = await this.app.findProjects();
-    const rows = found.map(({ file, project, error }) => {
-      if (error) {
-        const bad = new Item(path.basename(file), vscode.TreeItemCollapsibleState.None);
-        bad.iconPath = new vscode.ThemeIcon("error");
-        bad.description = error;
-        bad.tooltip = error;
-        bad.command = { command: "vscode.open", title: "Open", arguments: [vscode.Uri.file(file)] };
-        return bad;
-      }
-      const it = new Item(project.name, vscode.TreeItemCollapsibleState.Collapsed, { project });
-      it.iconPath = new vscode.ThemeIcon("project");
-      it.contextValue = "reach.project";
-      it.description = path.relative(vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file))?.uri.fsPath || project.dir, project.dir) || undefined;
-      it.tooltip = file;
-      it.resourceUri = vscode.Uri.file(file);
-      return it;
-    });
-    const linked = found.filter((p) => p.project).map((p) => p.project.script);
-    const scripts = await this.unlinkedScripts(linked);
-    if (scripts.length) {
-      const g = new Item("Scripts not linked yet", vscode.TreeItemCollapsibleState.Expanded, { scriptsGroup: true, scripts });
-      g.iconPath = new vscode.ThemeIcon("code");
-      g.description = String(scripts.length);
-      g.tooltip = "Megalo scripts in this workspace that aren't part of a project. Click the link button on one to choose the gametype it builds into.";
+    const { found, scripts } = await this.lists();
+    const roots = (vscode.workspace.workspaceFolders || []).map((f) => ({ name: f.name, path: f.uri.fsPath }));
+    const tree = folderTree.buildTree({ roots, found, scripts, hidden: this.hiddenFolders(), filter: this.filter });
+    const rows = [...tree.outside.map((e) => this.projectItem(e)), ...tree.roots.map((f) => this.folderItem(f))];
+    if (tree.hidden.length) {
+      const g = this.openable("Hidden folders", "hidden", false, { hiddenGroup: tree.hidden });
+      g.iconPath = new vscode.ThemeIcon("eye-closed");
+      g.description = String(tree.hidden.length);
+      g.tooltip = "Folders you hid. Nothing in them was changed. Search still finds what's in them.";
       rows.push(g);
     }
+    if (!rows.length && this.filter) rows.push(new Item("No matches", vscode.TreeItemCollapsibleState.None));
     return rows;
+  }
+
+  folderRows(folder) {
+    return [...folder.projects.map((e) => this.projectItem(e)), ...folder.scripts.map((f) => this.scriptItem(f)), ...folder.folders.map((f) => this.folderItem(f))];
+  }
+
+  folderItem(folder) {
+    // Only workspace folders and folders with a project in them start open, so archives stay out of the way.
+    const open = !!this.filter || folder.root || (!folder.hidden && folder.projects.length > 0);
+    const it = this.openable(folder.name, `folder:${folderTree.key(folder.path)}`, open, { folder, folderPath: folder.path });
+    it.iconPath = new vscode.ThemeIcon(folder.root ? "root-folder" : "folder");
+    it.description = String(folder.count);
+    it.tooltip = folder.path;
+    it.contextValue = folder.root ? "reach.rootFolder" : folder.hidden ? "reach.hiddenFolder" : "reach.folder";
+    return it;
+  }
+
+  projectItem({ file, project, error }) {
+    if (error) {
+      const bad = new Item(path.basename(file), vscode.TreeItemCollapsibleState.None);
+      bad.iconPath = new vscode.ThemeIcon("error");
+      bad.description = error;
+      bad.tooltip = error;
+      bad.command = { command: "vscode.open", title: "Open", arguments: [vscode.Uri.file(file)] };
+      return bad;
+    }
+    const it = this.openable(project.name, `project:${folderTree.key(file)}`, false, { project });
+    it.iconPath = new vscode.ThemeIcon("project", new vscode.ThemeColor("charts.blue")); // the only colored rows
+    it.contextValue = "reach.project";
+    it.tooltip = file;
+    return it;
   }
 
   /** Megalo scripts in the workspace (.megalo, .mgl, .rvt, and .lua files that contain Megalo) without a project. */
@@ -192,8 +264,6 @@ class ProjectsProvider extends BaseProvider {
 
   scriptItem(file) {
     const it = new Item(path.basename(file), vscode.TreeItemCollapsibleState.None, { scriptPath: file });
-    const wsf = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
-    it.description = wsf ? path.relative(wsf.uri.fsPath, path.dirname(file)) || undefined : path.dirname(file);
     it.iconPath = new vscode.ThemeIcon("file-code");
     it.resourceUri = vscode.Uri.file(file);
     it.tooltip = `${file}\n\nLink it to a gametype to build and hot reload it.`;

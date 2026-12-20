@@ -38,13 +38,13 @@ button.add { margin: 8px 0 4px; }
 button.remove { margin-left: auto; padding: 1px 8px; font-size: .9em; }
 button.remove.confirm { background: var(--vscode-inputValidation-errorBackground, #5a1d1d); color: var(--vscode-errorForeground); }
 
-input[type=text], input[type=number], input[type=search], select {
+input[type=text], input[type=number], input[type=search], textarea, select {
   background: var(--vscode-input-background); color: var(--vscode-input-foreground);
   border: 1px solid var(--vscode-input-border, var(--vscode-dropdown-border, rgba(128,128,128,.4)));
   padding: 3px 6px; font-family: inherit; font-size: inherit; border-radius: 2px; box-sizing: border-box;
 }
 select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); }
-input:focus, select:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+input:focus, textarea:focus, select:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 input.invalid { border-color: var(--vscode-inputValidation-errorBorder, #be1100); }
 input[type=checkbox] { accent-color: var(--vscode-button-background); width: 15px; height: 15px; margin: 0; }
 input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--vscode-input-border, rgba(128,128,128,.4)); background: none; }
@@ -64,6 +64,7 @@ input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var
 .inline.grow input[type=text] { flex: 1; }
 .stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .stack > input { width: 100%; }
+textarea { width: 100%; box-sizing: border-box; resize: none; field-sizing: content; font-family: inherit; line-height: 1.4; }
 .langs { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; width: 100%; }
 .langs .lang { display: contents; }
 .langs .lang span { color: var(--vscode-descriptionForeground); font-size: .9em; align-self: center; }

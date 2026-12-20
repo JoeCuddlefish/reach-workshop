@@ -169,11 +169,16 @@ SETTINGS_ARG = {"type": "object", "description": "Settings to apply, in rvt_get_
                  "title": {"type": "string", "description": "Optional title (max 127 characters; MCC menus show about 32)."},
                  "description": {"type": "string", "description": "Optional description (max 127 characters)."},
                  "location": {"type": "string", "enum": ["workspace", "built_in", "saved"], "default": "workspace"},
+                 "folder": {"type": "string", "description": "Put it in this folder (full path) instead of a location."},
                  "overwrite": {"type": "boolean", "default": False},
              }, "required": ["base", "name"]})
-def rvt_new_gametype(base, name, title=None, description=None, location="workspace", overwrite=False):
+def rvt_new_gametype(base, name, title=None, description=None, location="workspace", folder=None, overwrite=False):
     src = _resolve_variant(base)
-    if location == "workspace":
+    if folder:
+        folder = Path(folder)
+        if not folder.is_absolute():
+            raise ToolError("folder must be a full path.")
+    elif location == "workspace":
         folder = config.WORKSPACE
     elif location in ("built_in", "saved"):
         folder = (config.builtin_folder if location == "built_in" else config.saved_folder)("gametypes")
@@ -183,7 +188,7 @@ def rvt_new_gametype(base, name, title=None, description=None, location="workspa
         raise ToolError("location must be workspace, built_in or saved.")
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / _sanitize_name(name)
-    if location != "workspace" and mcc_strings.is_protected(out):
+    if mcc_strings.is_protected(out):
         raise ToolError(f"{out.name} is a stock MCC file name; pick another name.")
     if out.exists() and not overwrite:
         raise ToolError(f"{out} already exists. Pass overwrite=true, or pick another name.")

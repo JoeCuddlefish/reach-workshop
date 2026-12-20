@@ -57,7 +57,7 @@ Limits: 1024 actions, 512 conditions, 320 triggers, and a fixed file size. `rvt_
 ### Projects
 
 A project is a folder with the script, its settings and a `.reach.json` file that links them to the gametype they build into. Without it, the
-VS Code extension only lists the script under **Scripts not linked yet**, with no Build or Hot Reload buttons. So every gametype you make gets one.
+VS Code extension only lists the script with a Link button, and no Build or Hot Reload buttons. So every gametype you make gets one.
 
 - **Ask once, before you start:** where the folder should go (suggest a place, such as next to their other scripts), and whether to add it to
   their VS Code workspace. Set `add_to_vscode` only if they said yes. If they don't use VS Code, skip that question.

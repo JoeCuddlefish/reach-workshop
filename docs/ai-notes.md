@@ -47,7 +47,7 @@ Use the `rvt_*` tools, not the file format. The compiler is the judge: compile, 
 | "Too many actions" for a script the user can compile. | RVT's "inline if-blocks" option changes the output, and theirs is set the other way. | Try the other `inline_ifs` value before shortening the script. |
 | A script won't compile into another gametype. | Widgets, traits and Forge labels are referred to by number and must already exist there. | Run `rvt_fit_script` first. |
 | Options, stats or labels vanished after changing settings. | Lists are replaced whole. | Send the complete list, not only the changed items. (Teams and loadouts are patched.) |
-| The script and gametype work, but VS Code lists the script under "Scripts not linked yet". | Nothing links them: there's no `.reach.json` file. | Run `rvt_create_project`. A settings file needs the name `<name>.reach-settings.json`. |
+| The script and gametype work, but VS Code lists the script without Build buttons. | Nothing links them: there's no `.reach.json` file. | Run `rvt_create_project`. A settings file needs the name `<name>.reach-settings.json`. |
 | A string can't be removed. | Something still uses it. The gametype's own name is in the same table. | Change the lists that use it first. |
 | The Forge version doesn't match the normal one. | It can be meant to have its own script and settings. | Don't sync them. `rvt_make_forge_copy` is only a starting point. |
 

@@ -506,10 +506,13 @@ function activate(context) {
     backupsView.refresh();
     if (app.playlistsView) app.playlistsView.refresh();
   };
+  const projectsTree = vscode.window.createTreeView("reachWorkshop.projects", { treeDataProvider: projectsView });
   const gametypesTree = vscode.window.createTreeView("reachWorkshop.gametypes", { treeDataProvider: gametypesView });
   const mapsTree = vscode.window.createTreeView("reachWorkshop.maps", { treeDataProvider: mapsView });
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider("reachWorkshop.projects", projectsView),
+    projectsTree,
+    projectsTree.onDidExpandElement((e) => projectsView.rememberOpen(e.element, true)),
+    projectsTree.onDidCollapseElement((e) => projectsView.rememberOpen(e.element, false)),
     gametypesTree,
     mapsTree,
     vscode.window.registerTreeDataProvider("reachWorkshop.backups", backupsView),
@@ -554,6 +557,58 @@ function activate(context) {
     const hidden = context.globalState.get(`reachWorkshop.hiddenFolders.${kind}`, []);
     if (hidden.length) setFilter(kind, "", hidden);
   }
+
+  // Projects: the list narrows as you type. Enter keeps the filter, Escape puts back the one before.
+  const setProjectsFilter = (text) => {
+    projectsView.setFilter(text);
+    projectsTree.message = projectsView.filter ? `Showing names and folders containing "${projectsView.filter}".` : undefined;
+    vscode.commands.executeCommand("setContext", "reachWorkshop.projectsFiltered", !!projectsView.filter);
+  };
+  cmd("reachWorkshop.filterProjects", (text) => {
+    if (typeof text === "string") return setProjectsFilter(text);
+    const before = projectsView.filter;
+    const box = vscode.window.createInputBox();
+    let timer;
+    let kept = false;
+    box.title = "Filter projects and scripts";
+    box.placeholder = "Part of a name or folder";
+    box.value = before;
+    box.onDidChangeValue((v) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setProjectsFilter(v), 150);
+    });
+    box.onDidAccept(() => {
+      kept = true;
+      clearTimeout(timer);
+      setProjectsFilter(box.value);
+      box.hide();
+    });
+    box.onDidHide(() => {
+      clearTimeout(timer);
+      if (!kept && projectsView.filter !== before) setProjectsFilter(before);
+      box.dispose();
+    });
+    box.show();
+  });
+  cmd("reachWorkshop.clearFilterProjects", () => setProjectsFilter(""));
+
+  cmd("reachWorkshop.hideFolder", (item) => item && item.folderPath && projectsView.setFolderHidden(item.folderPath, true));
+  cmd("reachWorkshop.unhideFolder", (item) => item && item.folderPath && projectsView.setFolderHidden(item.folderPath, false));
+
+  // VS Code's own folder picker. In a window with no folder open, it opens the one that's picked.
+  cmd("reachWorkshop.addWorkspaceFolder", () => vscode.commands.executeCommand("workbench.action.addRootFolder"));
+
+  // Takes a folder out of this window. Nothing is deleted.
+  cmd("reachWorkshop.removeWorkspaceFolder", async (item) => {
+    const folder = item && item.folderPath && (vscode.workspace.workspaceFolders || []).find((f) => projects.samePath(f.uri.fsPath, item.folderPath));
+    if (!folder) return;
+    const go = await vscode.window.showInformationMessage(
+      `Remove "${folder.name}" from this VS Code window?`,
+      { modal: true, detail: `${folder.uri.fsPath}\n\nEverything in it leaves the Reach Workshop lists. No files are deleted.` },
+      "Remove",
+    );
+    if (go === "Remove" && !vscode.workspace.updateWorkspaceFolders(folder.index, 1)) throw new Error(`VS Code couldn't remove "${folder.name}".`);
+  });
 
   // Search: one box over every map and gametype the views can show.
   cmd("reachWorkshop.search", () => searchAll(app));
@@ -841,7 +896,8 @@ function activate(context) {
     vscode.window.showInformationMessage(`Copied to ${alphabetize.renamedPath(r.installed, ar)}.`);
   });
 
-  // Link a script to a gametype. mode "new" goes straight to making a new gametype in Built-in or Saved.
+  // Link a script to a gametype. mode "new" goes straight to making a new gametype. Picking an
+  // existing one links to it and builds over it; only a new gametype asks where it should go.
   const linkScript = async (target, mode) => {
     let editor = vscode.window.activeTextEditor;
     if (target && target.scriptPath) editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(target.scriptPath));
@@ -868,6 +924,10 @@ function activate(context) {
     if (savedFolder) {
       newTargets.push({ location: "saved", folder: savedFolder, label: "Saved (My Files)", detail: "Only Saved files can be uploaded to File Share. MCC shows new Saved files after a restart." });
     }
+    newTargets.push(
+      { folder: dir, label: "Next to the script", detail: `In ${dir}. Not in MCC's menus: test it with hot reload.` },
+      { label: "Custom location…", detail: "Pick a folder.", custom: true },
+    );
 
     // Every gametype except Recents, with which ones other scripts already build from or into.
     const [candidates, found] = await withProgress("Finding gametypes…", async () => [
@@ -884,13 +944,13 @@ function activate(context) {
       return {
         label: `$(game) ${c.info.title || c.info.file_name}`,
         description: `${c.locationLabel} · ${c.info.file_name}`,
-        detail: c.info.protected ? "Stock MCC gametype: it's copied, never changed" : links.length ? `$(link) Already linked to ${links.join(", ")}` : undefined,
+        detail: c.info.protected ? "MCC's own gametype: makes a new one from it" : links.length ? `$(link) Already linked to ${links.join(", ")}` : undefined,
         candidate: c,
         linked: links.length > 0,
       };
     };
     const sep = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator });
-    const browseItem = { label: "$(folder-opened) Browse for a gametype file…", detail: "Any .bin on this PC", browse: true, alwaysShow: true };
+    const browseItem = { label: "$(folder-opened) Browse…", detail: "Any gametype (.bin) on this PC", browse: true, alwaysShow: true };
     /** Best matches (not linked yet first), then your other gametypes, then stock ones. */
     const gametypeItems = () => {
       const scored = ranked.filter((c) => c.score > 0 && !c.info.protected).map(toItem);
@@ -917,7 +977,7 @@ function activate(context) {
     const newGametype = async (where, base, baseTitle, extra = {}) => {
       const suggested = baseTitle === null ? "" : baseTitle || stem;
       const title = await vscode.window.showInputBox({
-        title: `Title for the new gametype in ${where.label}`,
+        title: `Title for the new gametype (${where.label})`,
         prompt: "Shown in MCC's menus. The file gets the same name, so your list stays in order.",
         placeHolder: "For example: My Gametype Test",
         value: suggested,
@@ -929,7 +989,7 @@ function activate(context) {
           if (t.length > 127) return "Titles can be at most 127 characters";
           const name = projects.titleFileName(t);
           if (!name) return "Use at least one letter or number";
-          if (fs.existsSync(path.join(where.folder, name))) return `${where.label} already has ${name}. Pick another title, or pick that gametype from the list instead.`;
+          if (fs.existsSync(path.join(where.folder, name))) return `That folder already has ${name}. Pick another title, or pick that gametype from the list instead.`;
           if (t.length > 32) return { message: "MCC menus show about 32 characters; the rest is cut off.", severity: vscode.InputBoxValidationSeverity.Warning };
           return null;
         },
@@ -943,27 +1003,27 @@ function activate(context) {
           base: pending.base,
           name: pending.title,
           title: pending.title,
-          location: pending.where.location,
+          ...(pending.where.location ? { location: pending.where.location } : { folder: pending.where.folder }),
           ...(pending.description !== undefined ? { description: pending.description } : {}),
         }),
       );
       gametypesView.refresh();
       return r.path;
     };
-    /** Where the new gametype goes (Built-in or Saved), what it starts from, and its title. */
-    const newGametypeFlow = async (where) => {
-      if (!where) {
-        if (!newTargets.length) {
-          vscode.window.showErrorMessage("Couldn't find MCC's Built-in or Saved folders on this PC.");
-          return null;
-        }
-        const pick = await vscode.window.showQuickPick(
-          newTargets.map((t) => ({ label: `$(new-file) ${t.label}`, detail: t.detail, target: t })),
-          { title: "Where should the new gametype go?", ignoreFocusOut: true },
-        );
-        if (!pick) return null;
-        where = pick.target;
+    /** Where the new gametype goes, what it starts from (asked unless `base` is given), and its title. */
+    const newGametypeFlow = async (base, baseTitle) => {
+      const pick = await vscode.window.showQuickPick(
+        newTargets.map((t) => ({ label: `$(${t.custom ? "folder-opened" : "new-file"}) ${t.label}`, detail: t.detail, target: t })),
+        { title: "Where should the new gametype go?", ignoreFocusOut: true },
+      );
+      if (!pick) return null;
+      let where = pick.target;
+      if (where.custom) {
+        const folder = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, defaultUri: vscode.Uri.file(dir), openLabel: "Put It Here", title: "Folder for the new gametype" });
+        if (!folder) return null;
+        where = { folder: folder[0].fsPath, label: path.basename(folder[0].fsPath) || folder[0].fsPath };
       }
+      if (base) return newGametype(where, base, baseTitle);
       // Default settings first, then Browse, then every gametype (best matches first).
       const defaultBase = defaultGametype(builtInFolder);
       const defaultItem = defaultBase && {
@@ -975,13 +1035,11 @@ function activate(context) {
       };
       const chosen = await pickGametype(
         [sep("Start fresh, or browse"), ...(defaultItem ? [defaultItem] : []), browseItem, ...gametypeItems()],
-        `New gametype in ${where.label}: start from which gametype?`,
+        `New gametype (${where.label}): start from which gametype?`,
         "Default settings, or type to search. Its settings and map support are copied; your script replaces its script on every build.",
       );
       if (!chosen) return null;
       if (chosen.defaultBase) return newGametype(where, chosen.defaultBase, null, { description: "", baseName: "Default settings", clear: true });
-      let base;
-      let baseTitle;
       if (chosen.browse) {
         base = await pickFile("gametype", "Gametype to start from");
         if (!base) return null;
@@ -997,60 +1055,29 @@ function activate(context) {
     let output;
     let pending = null; // a new gametype to create at the end
     if (mode === "new") {
-      pending = await newGametypeFlow(null);
+      pending = await newGametypeFlow();
       if (!pending) return;
     } else {
-      // 1. The gametype it builds into. Making a new one and Browse stay at the top while you type.
-      const createItems = newTargets.map((t) => ({ label: `$(new-file) New gametype in ${t.label}…`, detail: t.detail, newIn: t, alwaysShow: true }));
+      const newItem = { label: "$(new-file) New gametype…", detail: "Choose where it goes and what it starts from.", newGametype: true, alwaysShow: true };
       const chosen = await pickGametype(
-        [sep("Make a new one, or browse"), ...createItems, browseItem, ...gametypeItems()],
+        [sep("New"), newItem, sep("Existing: builds save over it"), browseItem, ...gametypeItems()],
         `Which gametype does ${path.basename(script)} build into?`,
-        "Type to search. Best name matches first, ones not linked yet before linked ones. Its script is replaced; settings, title and description are kept.",
+        "Type to search. The script in it is replaced; its settings, title and description are kept.",
       );
       if (!chosen) return;
-      if (chosen.newIn) {
-        pending = await newGametypeFlow(chosen.newIn);
+      if (chosen.newGametype) {
+        pending = await newGametypeFlow();
         if (!pending) return;
       } else {
-        let base = null;
-        if (chosen.browse) {
-          variant = await pickFile("gametype", "Gametype to build into");
-          if (!variant) return;
-        } else {
-          base = chosen.candidate;
-          variant = base.info.path;
-        }
-        const isProtected = !!(base && base.info.protected);
-        const inFolder = (folder) => folder && projects.samePath(path.dirname(variant), folder);
-        const baseLocation = inFolder(builtInFolder) ? "Built-in" : inFolder(savedFolder) ? "Saved (My Files)" : null;
-
-        // 2. Where builds go.
-        const outputChoices = [];
-        if (!isProtected) {
-          outputChoices.push(
-            baseLocation
-              ? { label: `Over ${path.basename(variant)}`, description: baseLocation, detail: "Like compiling in RVT and saving over it. The old file is backed up on every build.", output: variant }
-              : { label: "Over the gametype I picked", description: path.basename(variant), detail: "Every build replaces it (backed up first).", output: variant },
-          );
-        }
-        for (const t of newTargets) {
-          outputChoices.push({ label: `Copy it to a new gametype in ${t.label}…`, detail: `With its own title and file name. ${t.detail}`, newIn: t });
-        }
-        outputChoices.push(
-          { label: "Next to the script", description: stem + ".bin", detail: "Keeps builds out of MCC. Hot reload still works; use Copy to Saved later.", output: path.join(dir, stem + ".bin") },
-          { label: "Somewhere else…", other: true },
-        );
-        const where = await vscode.window.showQuickPick(outputChoices, { title: "Where should builds go?", ignoreFocusOut: true });
-        if (!where) return;
-        if (where.newIn) {
-          pending = await newGametype(where.newIn, variant, base ? base.info.title : await titleOf(variant));
+        const file = chosen.browse ? await pickFile("gametype", "Gametype to build into") : chosen.candidate.info.path;
+        if (!file) return;
+        const known = candidates.find((c) => projects.samePath(c.info.path, file));
+        if (known && known.info.protected) {
+          // MCC's own gametypes can't be built over, so this one is only the start of a new one.
+          pending = await newGametypeFlow(file, known.info.title);
           if (!pending) return;
-        } else if (where.other) {
-          const dest = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(dir, stem + ".bin")), filters: { Gametypes: ["bin"] }, title: "Build output" });
-          if (!dest) return;
-          output = dest.fsPath;
         } else {
-          output = where.output;
+          variant = output = file;
         }
       }
     }
@@ -1107,7 +1134,7 @@ function activate(context) {
       if (choice !== "Link Anyway") return;
     }
 
-    // 3. The settings live in a file next to the script, applied on every build (like New Project), so Edit Settings,
+    // The settings live in a file next to the script, applied on every build (like New Project), so Edit Settings,
     // the AI tools and diffs all see the same text.
     const settingsFile = path.join(dir, stem + projects.SETTINGS_SUFFIX);
     let fitNote = "";
@@ -1140,7 +1167,7 @@ function activate(context) {
     await vscode.window.showTextDocument(doc, { preview: true, viewColumn: vscode.ViewColumn.Beside });
     Promise.resolve(
       vscode.window.showInformationMessage(
-        `Linked. Builds go to ${project.output}${project.settings ? ` and apply ${path.basename(project.settings)}` : ""}.${fitNote} ` +
+        `Linked. Builds ${pending ? "go to" : "save over"} ${project.output}${pending ? "" : " (backed up each time)"}${project.settings ? ` and apply ${path.basename(project.settings)}` : ""}.${fitNote} ` +
           `You can change this in ${path.basename(project.file)}. F5 builds and hot reloads.`,
         "Edit Settings",
       ),
@@ -1151,7 +1178,7 @@ function activate(context) {
 
   /**
    * Offers to link scripts that sit next to a gametype of the same name, for example ones an AI made. Asked once per
-   * script; after that they're still under "Scripts not linked yet".
+   * script; after that they're still in the Projects view, with a Link button.
    */
   const offerLinks = async () => {
     if (!app.toolsFolder()) return null;
@@ -1214,7 +1241,7 @@ function activate(context) {
   });
 
   cmd("reachWorkshop.revealFile", (target) => {
-    const file = target && target.project ? target.project.file : targetPath(target);
+    const file = (target && target.folderPath) || (target && target.project ? target.project.file : targetPath(target));
     if (file) vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file));
   });
 

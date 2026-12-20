@@ -51,7 +51,12 @@ One place to see, edit, build and hot reload gametypes and maps, by hand or with
 - **Projects**: each project's Script, Settings and **Gametype (.bin)** (or **Starts from (.bin)** and **Builds to
   (.bin)** when builds go to a different file), with the file's folder (Built-in, Saved…); Build and Build + Hot
   Reload buttons. Settings opens Edit Settings.
-  **Scripts not linked yet** lists Megalo scripts in your folders that aren't in a project, with a Link button.
+- **Folders in Projects**: projects and Megalo scripts are listed in their real folders, by where the script is. Projects have a blue
+  icon; scripts without a project have a Link button. Folders start closed unless a project is right inside; what you open is remembered.
+- **Hide Folder** (right-click): moves a folder to **Hidden folders** at the bottom of the list. Nothing on disk changes.
+- **Search in Projects**: narrows the list by name or folder as you type, hidden folders included. Enter keeps it, Escape undoes it.
+- **Add Folder to Workspace** (folder button in Projects): shows the scripts and projects in a folder you pick.
+- **Remove Folder from Workspace** (right-click a top folder): takes it out of the VS Code window. No files are deleted.
 - **Gametypes (.bin)** and **Maps (.mvar)**, in four groups with file counts:
   - This Workspace (by folder; build/source folders left out, `reachWorkshop.excludeFolders`)
   - Saved (My Files): MCC Local Files, the only place File Share uploads from
@@ -106,14 +111,14 @@ Change Title, and **Contents** (read by Sopitive's decoder, below):
 **Projects**
 - **New Project from Gametype**: a folder with the gametype's script decompiled, its settings file, and a base copy.
 - **Link Script to a Gametype** (🔗 on the script in Projects, its right-click menu, or the editor's right-click menu):
-  - Top of the list, always visible while typing: **New gametype in Built-in…**, **New gametype in Saved (My Files)…**,
-    **Browse…**. A new gametype is a copy of one you pick, with its own title and a file name to match (so Alphabetize
-    leaves it alone); builds go over it. It's only created after the last question, so cancelling leaves nothing behind.
-  - Then: best name matches (shared words, initials such as `TK_main` → "Team King", same folder), the ones not
+  - Pick an existing gametype (or **Browse…**) and it's linked: builds save over it, backed up every time. No more questions.
+  - **New gametype…** asks where it goes (Built-in, Saved, next to the script, or a custom location), what it starts from
+    (default settings, or any gametype), and its title. The file name matches the title. It's only created after the last
+    question, so cancelling leaves nothing behind.
+  - Picking one of MCC's own gametypes makes a new one from it.
+  - The list: best name matches (shared words, initials such as `TK_main` → "Team King", same folder), the ones not
     linked to another script first; linked ones say "Already linked to X.lua". Then your other gametypes, then stock ones.
     Recents are left out.
-  - For an existing gametype, asks where builds go: over it (backed up every build), a copy as a new gametype in Built-in
-    or Saved, next to the script, or anywhere.
   - Keeps the gametype's settings in a `.reach-settings.json` file next to the script, applied on every build (no
     question: Edit Settings and the AI tools work on that file).
   - Before linking, checks the script compiles into the gametype. A script can only use the options, traits, stats,

@@ -44,6 +44,15 @@ async function run() {
   const ws = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const ext = vscode.extensions.getExtension("joecuddlefish.reach-workshop");
   let api;
+  /** Every row of the Projects view down to the projects and scripts, whatever folder they're in. */
+  const projectRows = async (item) => {
+    const out = [];
+    for (const i of await api.app.projectsView.getChildren(item)) {
+      out.push(i);
+      if (i.folder || i.hiddenGroup) out.push(...(await projectRows(i)));
+    }
+    return out;
+  };
   let project;
   const projects = require("../../lib/project");
 
@@ -225,8 +234,7 @@ async function run() {
     api.app.invalidateProjects();
     panel.panel.dispose();
     // The project's rows in the Projects view.
-    const roots = await api.app.projectsView.getChildren();
-    const mine = roots.find((i) => i.project && projects.samePath(i.project.file, project.file));
+    const mine = (await projectRows()).find((i) => i.project && projects.samePath(i.project.file, project.file));
     const rows = (await api.app.projectsView.getChildren(mine)).map((i) => String(i.label));
     const same = projects.samePath(project.variant, project.output);
     assert.deepStrictEqual(rows, ["Script", "Settings", ...(same ? ["Gametype (.bin)"] : ["Starts from (.bin)", "Builds to (.bin)"])]);
@@ -274,6 +282,48 @@ async function run() {
     assert.ok(ctx.includes("Integration Test"), ctx);
   });
 
+  await test("Projects list: folders, and a filter narrows projects and scripts by name or folder", async () => {
+    const view = api.app.projectsView;
+    const dir = path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, "Filter Folder");
+    fs.mkdirSync(dir, { recursive: true });
+    for (const n of ["Zebra One.rvt", "Zebra Two.rvt"]) fs.writeFileSync(path.join(dir, n), "-- test\n");
+    const scripts = async () => (await projectRows()).filter((i) => i.scriptPath).map((i) => String(i.label));
+    const folderRow = async () => (await projectRows()).find((i) => i.folderPath && projects.samePath(i.folderPath, dir));
+    try {
+      await waitFor("the new scripts", async () => (view.refresh(), (await scripts()).includes("Zebra Two.rvt")), 20000);
+      const before = (await projectRows()).length;
+      await vscode.commands.executeCommand("reachWorkshop.filterProjects", "zebra folder TWO");
+      assert.deepStrictEqual(await scripts(), ["Zebra Two.rvt"]);
+      assert.ok(!(await projectRows()).some((i) => i.project), "projects that don't match are still listed");
+      assert.strictEqual((await folderRow()).collapsibleState, vscode.TreeItemCollapsibleState.Expanded, "matches start closed");
+      await vscode.commands.executeCommand("reachWorkshop.filterProjects", "nothing has this name");
+      assert.deepStrictEqual((await view.getChildren()).map((i) => i.label), ["No matches"]);
+      const project = (await api.app.findProjects()).find((p) => p.project).project;
+      await vscode.commands.executeCommand("reachWorkshop.filterProjects", project.name);
+      assert.ok((await projectRows()).some((i) => i.project && i.project.name === project.name));
+      await vscode.commands.executeCommand("reachWorkshop.clearFilterProjects");
+      assert.strictEqual((await projectRows()).length, before);
+      // Folders: closed until opened, remembered, and hidden ones move to their own group but are still searched.
+      const row = await folderRow();
+      assert.strictEqual(row.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+      view.rememberOpen(row, true);
+      assert.strictEqual((await folderRow()).collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
+      await vscode.commands.executeCommand("reachWorkshop.hideFolder", row);
+      const top = await view.getChildren();
+      const group = top.find((i) => i.hiddenGroup);
+      assert.deepStrictEqual((await view.getChildren(group)).map((i) => [i.label, i.contextValue]), [["Filter Folder", "reach.hiddenFolder"]]);
+      assert.ok(!(await view.getChildren(top.find((i) => i.contextValue === "reach.rootFolder"))).some((i) => i.label === "Filter Folder"), "a hidden folder is still in its place");
+      await vscode.commands.executeCommand("reachWorkshop.filterProjects", "zebra two");
+      assert.deepStrictEqual(await scripts(), ["Zebra Two.rvt"], "search skips hidden folders");
+      await vscode.commands.executeCommand("reachWorkshop.clearFilterProjects");
+      await vscode.commands.executeCommand("reachWorkshop.unhideFolder", await folderRow());
+      assert.ok(!(await view.getChildren()).some((i) => i.hiddenGroup));
+    } finally {
+      await vscode.commands.executeCommand("reachWorkshop.clearFilterProjects");
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   await test("Gametypes list: groups show counts, a filter narrows them, search sees every location", async () => {
     const view = api.app.filesViews.gametype;
     const groups = await view.getChildren();
@@ -301,53 +351,53 @@ async function run() {
   });
 
   await test("unlinked Megalo scripts are listed in the Projects view; plain Lua isn't", async () => {
-    const roots = await waitFor("the scripts group", async () => {
-      const r = await api.app.projectsView.getChildren();
-      return r.some((i) => i.scriptsGroup) && r;
+    const names = await waitFor("the script", async () => {
+      const list = (await projectRows()).filter((i) => i.scriptPath).map((i) => String(i.label));
+      return list.includes("some script.lua") && list;
     });
-    const group = roots.find((i) => i.scriptsGroup);
-    const names = (await api.app.projectsView.getChildren(group)).map((i) => String(i.label));
     assert.ok(names.includes("some script.lua"), names.join(", "));
     assert.ok(!names.includes("real lua.lua"), "plain Lua listed");
     assert.ok(!names.some((n) => /Integration Test\.megalo/.test(n)), "a linked script listed");
   });
 
-  await test("Link suggests a gametype, asks where builds go, and keeps settings in a file", async () => {
+  await test("Link suggests a gametype, builds over the one picked without asking more, and keeps settings in a file", async () => {
     const lua = path.join(ws, "some script.lua"); // the Megalo .lua from the language test
     // A gametype next to the script, named like it: Link should suggest it first.
     const neighbour = path.join(ws, "Some Script.bin");
     fs.copyFileSync(cfg.reference, neighbour);
+    const picked = path.join(ws, "Picked Folder", "Picked.bin");
+    fs.mkdirSync(path.dirname(picked), { recursive: true });
+    fs.copyFileSync(cfg.reference, picked);
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(lua));
     const w = vscode.window;
     const original = { open: w.showOpenDialog, pick: w.showQuickPick };
     const asked = [];
     let firstSuggestion;
     try {
-      w.showOpenDialog = async () => [vscode.Uri.file(cfg.reference)];
+      w.showOpenDialog = async () => [vscode.Uri.file(picked)];
       w.showQuickPick = async (items, opts) => {
         const list = (await items).filter((i) => i.kind !== vscode.QuickPickItemKind.Separator);
         asked.push(`${opts.title}: ${list.slice(0, 6).map((i) => i.label).join(" | ")}`);
         if (/^Which gametype/.test(opts.title)) {
           firstSuggestion = list.find((i) => i.candidate);
           // New gametype and Browse come first, before any gametype.
-          assert.ok(list[0].newIn && list.findIndex((i) => i.browse) < list.findIndex((i) => i.candidate), list.slice(0, 4).map((i) => i.label).join(" | "));
-          return list.find((i) => i.browse); // then the open dialog above gives the reference
+          assert.ok(list[0].newGametype && list.findIndex((i) => i.browse) < list.findIndex((i) => i.candidate), list.slice(0, 4).map((i) => i.label).join(" | "));
+          return list.find((i) => i.browse); // then the open dialog above gives the file
         }
-        return list.find((i) => i.label === "Next to the script");
+        return undefined;
       };
       await vscode.commands.executeCommand("reachWorkshop.linkScript");
     } finally {
       w.showOpenDialog = original.open;
       w.showQuickPick = original.pick;
     }
-    assert.strictEqual(asked.length, 2, asked.join("\n")); // which gametype, where builds go: no settings question
+    assert.strictEqual(asked.length, 1, asked.join("\n")); // only which gametype
     assert.ok(firstSuggestion && firstSuggestion.candidate && projects.samePath(firstSuggestion.candidate.info.path, neighbour), `first suggestion: ${firstSuggestion && firstSuggestion.label}`);
-    assert.ok(/Over the gametype I picked/.test(asked[1]) && /new gametype in Built-in/.test(asked[1]) && /Next to the script/.test(asked[1]), asked[1]);
     const file = path.join(ws, "some script.reach.json");
     assert.ok(fs.existsSync(file), "no project file");
     const linked = projects.load(file);
-    assert.ok(projects.samePath(linked.variant, cfg.reference), linked.variant);
-    assert.ok(projects.samePath(linked.output, path.join(ws, "some script.bin")), linked.output);
+    assert.ok(projects.samePath(linked.variant, picked), linked.variant);
+    assert.ok(projects.samePath(linked.output, picked), linked.output);
     assert.ok(projects.samePath(linked.settings, path.join(ws, "some script.reach-settings.json")), String(linked.settings));
     assert.ok(fs.existsSync(linked.settings), "settings weren't exported");
     // A large script may only fit with inline-ifs off; the test profile has no RVT INI.
@@ -377,8 +427,9 @@ async function run() {
     try {
       w.showQuickPick = async (items, opts) => {
         const list = (await items).filter((i) => i.kind !== vscode.QuickPickItemKind.Separator);
-        if (/^Which gametype/.test(opts.title)) return list.find((i) => i.newIn && i.newIn.location === "built_in");
-        if (/^New gametype in Built-in: start from/.test(opts.title)) {
+        if (/^Which gametype/.test(opts.title)) return list.find((i) => i.newGametype);
+        if (/^Where should the new gametype go/.test(opts.title)) return list.find((i) => i.target.location === "built_in");
+        if (/^New gametype \(Built-in\): start from/.test(opts.title)) {
           startFrom = list;
           return list.find((i) => i.candidate && /^Second Script\.bin$/i.test(i.candidate.info.file_name));
         }
@@ -397,7 +448,7 @@ async function run() {
     // Not linked yet before linked; the linked one says what it's linked to.
     const names = startFrom.filter((i) => i.candidate).map((i) => i.candidate.info.file_name.toLowerCase());
     const unlinked = names.indexOf("second script.bin");
-    const linkedItem = startFrom.find((i) => i.candidate && i.candidate.info.file_name.toLowerCase() === "some script.bin");
+    const linkedItem = startFrom.find((i) => i.candidate && i.candidate.info.file_name.toLowerCase() === "picked.bin");
     assert.ok(unlinked >= 0 && linkedItem, names.slice(0, 8).join(", "));
     assert.ok(unlinked < startFrom.filter((i) => i.candidate).indexOf(linkedItem), names.slice(0, 8).join(", "));
     assert.ok(/Already linked to some script\.lua/.test(linkedItem.detail || ""), String(linkedItem.detail));
@@ -411,6 +462,37 @@ async function run() {
     const r = await vscode.commands.executeCommand("reachWorkshop.build", { projectFile: file });
     assert.ok(r && r.ok, JSON.stringify(r).slice(0, 400));
     assert.strictEqual((await api.app.client().call("rvt_variant_info", { variant: made })).title, "Second Script Test");
+  });
+
+  await test("Link: MCC's own gametype starts a new one, next to the script or in a folder you pick", async () => {
+    const w = vscode.window;
+    const original = { open: w.showOpenDialog, pick: w.showQuickPick, input: w.showInputBox, warn: w.showWarningMessage };
+    const custom = path.join(ws, "Custom Place");
+    fs.mkdirSync(custom);
+    try {
+      for (const [stem, choice, folder] of [["stock one", "Next to the script", ws], ["stock two", "Custom location", custom]]) {
+        const lua = path.join(ws, `${stem}.lua`);
+        fs.copyFileSync(path.join(ws, "some script.lua"), lua);
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(lua));
+        const asked = [];
+        w.showOpenDialog = async () => [vscode.Uri.file(custom)];
+        w.showInputBox = async () => `Made From ${stem}`;
+        w.showWarningMessage = async (m) => void asked.push(`WARNING ${m}`);
+        w.showQuickPick = async (items, opts) => {
+          const list = (await items).filter((i) => i.kind !== vscode.QuickPickItemKind.Separator);
+          asked.push(opts.title);
+          if (/^Which gametype/.test(opts.title)) return list.find((i) => i.candidate && i.candidate.info.protected);
+          return list.find((i) => i.label.includes(choice));
+        };
+        await vscode.commands.executeCommand("reachWorkshop.linkScript");
+        assert.deepStrictEqual(asked.slice(1), ["Where should the new gametype go?"], asked.join(" / "));
+        const linked = projects.load(path.join(ws, `${stem}.reach.json`));
+        const made = path.join(folder, `Made From ${stem}.bin`);
+        assert.ok(projects.samePath(linked.output, made) && projects.samePath(linked.variant, made) && fs.existsSync(made), JSON.stringify(linked.data));
+      }
+    } finally {
+      Object.assign(w, { showOpenDialog: original.open, showQuickPick: original.pick, showInputBox: original.input, showWarningMessage: original.warn });
+    }
   });
 
   await test("offers to link a script to the gametype next to it, once", async () => {
@@ -567,7 +649,7 @@ async function run() {
     const a = path.join(folder, "zzz.bin");
     const b = path.join(folder, "Linked build.bin");
     fs.copyFileSync(cfg.reference, a); // not named after its title
-    fs.copyFileSync(path.join(ws, "some script.bin"), b); // title "Linked build" from the Link test: already in order
+    fs.copyFileSync(path.join(ws, "Picked Folder", "Picked.bin"), b); // title "Linked build" from the Link test: already in order
     const file = path.join(ws, "some script.reach.json");
     const data = JSON.parse(fs.readFileSync(file, "utf8"));
     data.output = a;

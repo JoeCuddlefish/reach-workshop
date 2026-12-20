@@ -4,7 +4,7 @@
   "use strict";
   const vscode = acquireVsCodeApi();
   const root = document.getElementById("app");
-  const ui = Object.assign({ page: "general", open: {}, filter: "", scroll: {} }, vscode.getState() || {});
+  const ui = Object.assign({ page: "metadata", open: {}, filter: "", scroll: {} }, vscode.getState() || {});
   let S = null; // the last "load" message: {describe, data, target, mode, …}
   let rows = []; // [{segs, el}] for the rows on screen, to mark which values the file/pending changes hold
   let status = null; // {kind: "error"|"info", message, details}
@@ -382,7 +382,24 @@
   }
 
   function textInput(segs, node, value, onCommit, extra) {
-    const input = el("input", Object.assign({ type: "text", value: value === undefined || value === null ? "" : String(value), disabled: S.readOnly, spellcheck: false }, extra || {}));
+    const props = Object.assign({ value: value === undefined || value === null ? "" : String(value), disabled: S.readOnly, spellcheck: false }, extra || {});
+    // Descriptions wrap in a box that grows, so all of the text shows. They're still one line: Enter saves.
+    const long = /desc(ription)?$/i.test(String(segs[segs.length - 1]));
+    const input = long ? el("textarea", Object.assign({ rows: 2 }, props)) : el("input", Object.assign({ type: "text" }, props));
+    if (long) {
+      input.value = props.value; // a textarea has no value attribute
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        input.blur();
+      });
+      input.addEventListener("input", () => {
+        if (!/[\r\n]/.test(input.value)) return;
+        const at = input.selectionStart;
+        input.value = input.value.replace(/\r\n|\r|\n/g, " ");
+        input.setSelectionRange(at, at);
+      });
+    }
     if (typeof node.max_length === "number") input.maxLength = node.max_length;
     input.addEventListener("change", () => (onCommit ? onCommit(input.value) : change(segs, input.value)));
     return input;

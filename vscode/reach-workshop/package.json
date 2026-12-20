@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -122,10 +122,45 @@
     "viewsWelcome": [
       {
         "view": "reachWorkshop.projects",
-        "contents": "A project ties a gametype to its script and settings files, so you can edit them here and build or hot reload with one click.\n[New Project from a Gametype](command:reachWorkshop.newProject)\nOr pick a gametype in the Gametypes view below and choose New Project."
+        "contents": "A project ties a gametype to its script and settings files, so you can edit them here and build or hot reload with one click.\n[New Project from a Gametype](command:reachWorkshop.newProject)\nAlready have scripts? Add the folder they're in.\n[Add Folder to Workspace](command:reachWorkshop.addWorkspaceFolder)\nOr pick a gametype in the Gametypes view below and choose New Project."
       }
     ],
     "commands": [
+      {
+        "command": "reachWorkshop.addWorkspaceFolder",
+        "title": "Add Folder to Workspace...",
+        "category": "Reach",
+        "icon": "$(root-folder-opened)"
+      },
+      {
+        "command": "reachWorkshop.hideFolder",
+        "title": "Hide Folder",
+        "category": "Reach",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "reachWorkshop.unhideFolder",
+        "title": "Show Folder Again",
+        "category": "Reach",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "reachWorkshop.filterProjects",
+        "title": "Filter Projects and Scripts...",
+        "category": "Reach",
+        "icon": "$(search)"
+      },
+      {
+        "command": "reachWorkshop.clearFilterProjects",
+        "title": "Clear Projects Filter",
+        "category": "Reach",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "reachWorkshop.removeWorkspaceFolder",
+        "title": "Remove Folder from Workspace...",
+        "category": "Reach"
+      },
       {
         "command": "reachWorkshop.refresh",
         "title": "Refresh",
@@ -323,6 +358,21 @@
     "menus": {
       "view/title": [
         {
+          "command": "reachWorkshop.addWorkspaceFolder",
+          "when": "view == reachWorkshop.projects",
+          "group": "navigation@0"
+        },
+        {
+          "command": "reachWorkshop.filterProjects",
+          "when": "view == reachWorkshop.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reachWorkshop.clearFilterProjects",
+          "when": "view == reachWorkshop.projects && reachWorkshop.projectsFiltered",
+          "group": "navigation@2"
+        },
+        {
           "command": "reachWorkshop.search",
           "when": "view == reachWorkshop.gametypes || view == reachWorkshop.maps",
           "group": "navigation@1"
@@ -369,6 +419,31 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "reachWorkshop.hideFolder",
+          "when": "view == reachWorkshop.projects && viewItem == reach.folder",
+          "group": "1_folder@1"
+        },
+        {
+          "command": "reachWorkshop.unhideFolder",
+          "when": "view == reachWorkshop.projects && viewItem == reach.hiddenFolder",
+          "group": "inline@1"
+        },
+        {
+          "command": "reachWorkshop.unhideFolder",
+          "when": "view == reachWorkshop.projects && viewItem == reach.hiddenFolder",
+          "group": "1_folder@1"
+        },
+        {
+          "command": "reachWorkshop.revealFile",
+          "when": "view == reachWorkshop.projects && viewItem =~ /^reach\\.(rootFolder|folder|hiddenFolder)$/",
+          "group": "9_file@1"
+        },
+        {
+          "command": "reachWorkshop.removeWorkspaceFolder",
+          "when": "view == reachWorkshop.projects && viewItem == reach.rootFolder",
+          "group": "9_file@2"
+        },
         {
           "command": "reachWorkshop.editSettings",
           "when": "viewItem =~ /^reach\\.(gametype|project)/",
@@ -523,6 +598,22 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "reachWorkshop.hideFolder",
+          "when": "false"
+        },
+        {
+          "command": "reachWorkshop.unhideFolder",
+          "when": "false"
+        },
+        {
+          "command": "reachWorkshop.clearFilterProjects",
+          "when": "reachWorkshop.projectsFiltered"
+        },
+        {
+          "command": "reachWorkshop.removeWorkspaceFolder",
+          "when": "false"
+        },
         {
           "command": "reachWorkshop.openOverview",
           "when": "false"

@@ -10,6 +10,7 @@ const schema = require("../lib/schema");
 const jsonPath = require("../lib/jsonPath");
 const projects = require("../lib/project");
 const listing = require("../lib/listing");
+const { buildTree } = require("../lib/folderTree");
 const { validate } = require("./miniValidator");
 
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, "..", "..", ".."));
@@ -177,6 +178,29 @@ async function main() {
       assert.deepStrictEqual(listing.visibleFiles(files, "saved", "").map((f) => f.file_name), ["c.bin", "b.bin", "beta.bin", "a.bin"]);
       assert.deepStrictEqual(listing.visibleFiles(files, "recents", "").map((f) => f.file_name), ["b.bin", "beta.bin", "a.bin", "c.bin"]);
     });
+    await test("folder tree: follows real folders, goes by the script, and shows nested workspace folders once", () => {
+      const C = "C:\\Code";
+      const project = { name: "Race", script: `${C}\\Race\\Race.lua`, variant: "D:\\MCC\\Race.bin", output: "D:\\MCC\\Race.bin" };
+      const args = {
+        roots: [{ name: "Inner", path: "c:\\code\\Race" }, { name: "Code", path: C }, { name: "Codes", path: "C:\\Codes" }, { name: "Empty", path: "E:\\" }],
+        found: [{ file: "C:\\Codes\\Race.reach.json", project }, { file: `${C}\\bad.reach.json`, error: "broken" }],
+        scripts: [`${C}\\Race\\Archive\\v10.lua`, `${C}\\Race\\Archive\\v2.lua`, `${C}\\WIP\\Deep\\x.rvt`, "C:\\Codes\\other.rvt"],
+      };
+      const draw = (n) => [n.name, n.projects.length, n.scripts.length, n.count, n.folders.map(draw)];
+      const all = buildTree(args);
+      assert.deepStrictEqual(all.roots.map(draw), [
+        ["Code", 1, 0, 5, [["Race", 1, 0, 3, [["Archive", 0, 2, 2, []]]], ["WIP", 0, 0, 1, [["Deep", 0, 1, 1, []]]]]],
+        ["Codes", 0, 1, 1, []],
+      ]);
+      const hidden = buildTree({ ...args, hidden: ["c:\\code\\race\\archive"] });
+      assert.deepStrictEqual(hidden.hidden.map(draw), [["Archive", 0, 2, 2, []]]);
+      assert.strictEqual(hidden.roots[0].count, 3);
+      const found = buildTree({ ...args, hidden: [`${C}\\Race\\Archive`], filter: "ARCHIVE v10" });
+      assert.deepStrictEqual(found.roots.map(draw), [["Code", 0, 0, 1, [["Race", 0, 0, 1, [["Archive", 0, 1, 1, []]]]]]]);
+      assert.strictEqual(found.hidden.length, 0);
+      assert.deepStrictEqual(buildTree({ ...args, filter: "code" }).roots, [], "the workspace folder's own name matches everything in it");
+    });
+
     await test("filter matches title, file name or description, ignoring case", () => {
       const files = [
         { title: "Rocket Hog", file_name: "rh.bin" },

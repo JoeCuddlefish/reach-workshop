@@ -7,7 +7,11 @@ Hot reload is for **offline play with Easy Anti-Cheat off**. It only writes a fi
 ## What it does
 
 - **Reach sidebar**
-  - **Projects**: your gametype projects (each with its script, settings, gametype and output), with Build and Build + Hot Reload buttons. Below them, **Scripts not linked yet** lists the Megalo scripts in your folders that aren't in a project (`.megalo`, `.mgl`, `.rvt`, and `.lua` files that contain Megalo), each with a Link button, so you don't need VS Code's file Explorer.
+  - **Projects**: your gametype projects and Megalo scripts (`.megalo`, `.mgl`, `.rvt`, and `.lua` files that contain Megalo), in the folders they're in on your PC. A project shows where its script is, because its gametype is usually in MCC's folder.
+    - **Projects** have a blue icon, and Build and Build + Hot Reload buttons. Open one for its script, settings and gametype. Scripts that aren't in a project yet have a Link button.
+    - Folders start closed unless a project is right inside them, so archives stay out of the way. What you open or close is remembered. Right-click a folder for **Hide Folder**: it moves to **Hidden folders** at the bottom, and nothing in it is changed.
+    - The **search** button narrows the list by name or folder as you type, hidden folders included.
+    - The **folder** button adds a folder to the window; **+** makes a new project. Right-click a top folder for **Remove Folder from Workspace**, which takes it out of the window without deleting anything.
   - **Gametypes (.bin)** and **Maps (.mvar)**, each in four groups, with a file count on each:
     - **This Workspace**: files in the folders open in VS Code, by folder. Folders named in `reachWorkshop.excludeFolders` (build output and the like) are left out.
     - **Saved (My Files)**: your MCC Local Files. Only these can be uploaded to File Share.
@@ -50,13 +54,18 @@ My Gametype/
   My Gametype.bin                   the build output
 ```
 
-Already have a script? Click 🔗 next to it under **Scripts not linked yet** (or right-click it, or run **Reach: Link Script to a Gametype…**). It asks:
+Already have a script? Click 🔗 next to it in **Projects** (or right-click it, or run **Reach: Link Script to a Gametype…**), then:
 
-1. **Which gametype the script builds into.** At the top, always: **New gametype in Built-in…** (shows up in-game without restarting MCC, best while testing), **New gametype in Saved (My Files)…** (the only place File Share uploads from), and **Browse…**. A new gametype is a copy of a gametype you pick, with its own title; its file is named after the title. Below those: gametypes whose names match the script's (shared words, the title's initials such as `TK_main.lua` for "Team King", or a gametype in the same folder), ones not linked to another script first; linked ones say what they're linked to. Then your other gametypes, then stock ones. Recents aren't listed. Its settings, title and description are kept; its script is replaced.
-2. **Where builds go** (when you picked an existing gametype): over it (if it's your own file), a copy as a new gametype in Built-in or Saved, next to the script, or anywhere else. Every file a build replaces is backed up first; stock MCC files can't be replaced.
-3. **Whether to keep the settings in a `.reach-settings.json` file** that every build applies. Settings files are "JSON with Comments": `//` and `/* */` comments and trailing commas are fine.
+- **Pick a gametype you already have**, and you're done: builds save over it, and the old file is backed up every time. Its settings, title and description are kept; its script is replaced. **Browse…** takes any `.bin` on your PC. Below it are gametypes whose names match the script's (shared words, the title's initials such as `TK_main.lua` for "Team King", or one in the same folder), then your other ones. Linked ones say what they're linked to. Recents aren't listed.
+- **Pick New gametype…**, and it asks where it goes, what it starts from, and its title. The file is named after the title. It can go in:
+  - **Built-in**: shows up in-game without restarting MCC, best while testing.
+  - **Saved (My Files)**: the only place File Share uploads from.
+  - **Next to the script**, or a **custom location**: stays out of MCC's menus. Hot reload still works.
+- **Pick one of MCC's own gametypes**, and it makes a new one from it, because those can't be changed.
 
-**Reach: Link Script to a New Gametype…** (also on the script's right-click menu) goes straight to making a new gametype: Built-in or Saved, which gametype to start from, and its title. The new file is only created once you've answered everything. The "start from" list begins with **Default settings**: a copy of MCC's stock Slayer (the game's default settings, every map, empty description; pick another with the `reachWorkshop.defaultGametype` setting), then Browse, then every gametype. A new gametype also gets whatever the script uses (its scripted options, player traits, stats, HUD widgets and Forge labels): copied from the gametype the script best matches, or blank numbered ones to name in **Edit Settings**. Default settings leaves out Slayer's own options and labels.
+The settings are kept in a `.reach-settings.json` file next to the script, which every build applies. It's "JSON with Comments": `//` and `/* */` comments and trailing commas are fine.
+
+**Reach: Link Script to a New Gametype…** (also on the script's right-click menu) goes straight to making a new gametype. The new file is only created once you've answered everything. The "start from" list begins with **Default settings**: a copy of MCC's stock Slayer (the game's default settings, every map, empty description; pick another with the `reachWorkshop.defaultGametype` setting), then Browse, then every gametype. A new gametype also gets whatever the script uses (its scripted options, player traits, stats, HUD widgets and Forge labels): copied from the gametype the script best matches, or blank numbered ones to name in **Edit Settings**. Default settings leaves out Slayer's own options and labels.
 
 Before linking, it checks that the script compiles into the gametype. A script can only use the options, player traits, stats, HUD widgets and Forge labels its gametype defines (in RVT, those live in the gametype, not the code), so an existing script needs the gametype it was written for; if it doesn't fit, you see the errors and can pick another gametype or link anyway.
 
