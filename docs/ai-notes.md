@@ -31,6 +31,8 @@ For many objects, write the changes to a JSON file with a script and pass `chang
 
 - Forge World has water, cliffs and a ceiling. "On the ground" means the first surface below the starting height, which can be a roof or
   the bottom of a lake. Always check the picture.
+- A blank map is made by emptying a map that's on the PC. MCC has none of its own on some base maps, such as Tempest: the user has to save one there
+  in Forge first. An empty one is enough.
 - `map_picture` doesn't draw zones. Check their sizes in what `map_edit` returns.
 - Yaw 0 faces +x and yaw 90 faces +y. Distances are in world units. A shape's `top` and `bottom` are measured from the object.
 - Slot numbers change when objects are removed. Find objects again with `where`.
@@ -92,5 +94,5 @@ The map tools only use it for names, ground height and pictures. If you script i
 
 - A map made from nothing with `map_new` and `map_edit` works in the game: King of the Hill played normally on it, so labels, zones, spawn points
   and physics written this way are right (2026-12-19).
-- Not tried in the game yet: teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
+- Not tried in the game yet: a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
   separate decoders.

@@ -56,6 +56,7 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | ReachVariantTool is there but doesn't start. | Install the [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
 | The AI doesn't have the tools. | Restart the AI app, or reconnect its `rvt` server. It only reads the list when it starts. |
 | A new map or gametype isn't in the game. | Built-in ones show up when you leave the menu and come back. Saved ones need MCC to restart. |
+| "There's no map on … here to start from" | Open that map in Forge and save it once. It can be empty. |
 | Hot Reload isn't in the pause menu. | Start MCC with Easy Anti-Cheat off, and be in a custom game that uses the gametype. |
 | VS Code says it can't find the tools folder. | Run **Reach: Locate ReachVariantTool AI Tools Folder…** and pick this folder. |
 
