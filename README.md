@@ -19,7 +19,8 @@ hot reload the gametype without leaving the match.
 - **Testing:** hot reload a gametype into a running custom game, and check that a map has what a gametype needs.
 - **Organizing:** retitle, rename and sort maps and gametypes, repair damaged ones, and set up playlists.
 
-There are two ways in, and they do the same things: **31 tools for AI apps** (an MCP server), and the **Reach Workshop extension** for VS Code.
+There are two ways in: **31 tools for AI apps** (an MCP server), and the **Reach Workshop extension** for VS Code, which runs on the same tools.
+Building maps is only in the AI tools for now; the extension shows what's on a map.
 
 ## What you need
 
