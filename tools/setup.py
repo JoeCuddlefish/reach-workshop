@@ -204,6 +204,26 @@ def parts():
         yield ("VS Code extension", "the Reach sidebar and editors", extension_problem, install_extension, False)
 
 
+def offer_claude(server):
+    """Claude Code finds the tools by itself in this folder. This is for every other folder. Returns whether it's connected there."""
+    claude = shutil.which("claude")
+    if not claude:
+        return False
+    run = lambda *args: subprocess.run([claude, "mcp", *args], cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=60,
+                                       stdin=subprocess.DEVNULL)
+    try:
+        if run("get", "rvt").returncode == 0:
+            return True
+        if not ask("\nUse the tools in Claude Code in every folder, not only this one?"):
+            return False
+        done = run("add", "--scope", "user", "rvt", "--", "python", str(server))
+        print("  Connected. Start a new chat to use them." if done.returncode == 0 else f"  That didn't work: {(done.stderr or done.stdout).strip()[:300]}")
+        return done.returncode == 0
+    except ERRORS as e:
+        print(f"  Couldn't ask Claude Code: {e}")
+        return False
+
+
 def show(ok, name, detail):
     print(f"  [{'ok' if ok else '  '}] {name}: {detail}")
 
@@ -265,11 +285,11 @@ def main():
         print("\nUpdated. Reload VS Code if it's open, and start a new AI chat so it sees the changes.")
     elif ready:
         server = ROOT / "mcp" / "rvt_mcp_server.py"
+        everywhere = not a.check and not a.yes and offer_claude(server)
         print(f"""
 Use it with AI
-  Claude Code, in this folder: it finds the tools by itself.
-  Claude Code, everywhere:     claude mcp add --scope user rvt -- python "{server}"
-  Other AI apps:               add an MCP server that runs  python "{server}"
+  Claude Code: {"open any folder and say what you want." if everywhere else "open this folder and say what you want."}
+  Other apps:  add an MCP server that runs  python "{server}"
 Use it in VS Code
   Open this folder, then click the Reach icon on the left.
 

@@ -34,6 +34,7 @@ tells you which tool does what and where to look things up. Read it before your 
 | Make a Forge version of a gametype | `rvt_make_forge_copy` (once; never synced afterwards) | |
 | See a change in a running game | `rvt_hot_reload`, then the user picks Hot Reload in the pause menu | |
 | Make a map | `map_new`, `map_items`, `map_edit`, `map_check`, `map_picture` | [Maps](#make-or-change-a-map) |
+| Edit a map by hand, in 3D | `map_open` | |
 | Know what's on a map, or why a gametype doesn't work on it | `map_info`, `map_check` | |
 | Find, retitle or rename files | `mcc_list_files`, `mcc_set_strings`, `mcc_rename_file`, `mcc_alphabetize` | |
 | Fix a map or gametype MCC no longer shows | `mcc_repair_file` | |
@@ -127,7 +128,12 @@ there, read the same paths under `https://raw.githubusercontent.com/JoeCuddlefis
 | The language itself | `docs/script/syntax.md`, then `docs/script/best-practices.md` |
 | Real code that uses a function | `examples/usage-index.md`, then the script in `examples/gametypes/` |
 | Something the API has no function for (coordinates, raycasts, velocity…) | `snippets/README.md` |
+| How a built-in mode works | `examples/README.md`; for modes that aren't there, or Bungie's own comments, `rvt_bungie_scripts` with `guides/bungie-scripts.md` |
 | Every page | `llms.txt` |
+
+For anything hard, start with the community's snippets and gametypes: they go much further than Bungie's modes. Bungie's own scripts (from the
+Editing Kit) are in a different language, which these tools don't compile. For someone who wants to write that one, point to
+[MegaloEvolved](https://github.com/craftycodie/MegaloEvolved).
 
 `llms-full.txt` is very large. Use it only for a knowledge base.
 

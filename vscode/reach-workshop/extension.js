@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { McpClient, ToolError } = require("./lib/mcpClient");
 const playlistsView = require("./lib/playlistsView");
+const mapTools = require("./lib/mapTools");
 const sounds = require("./lib/sounds");
 const projects = require("./lib/project");
 const { ProjectsProvider, FilesProvider, BackupsProvider, LOCATIONS, FOLDERS, byTitle } = require("./lib/trees");
@@ -71,12 +72,14 @@ class App {
 
   client() {
     const { python, server } = this.serverCommand();
-    const key = `${python}\n${server}`;
+    const studio = this.config().get("haloMapStudio");
+    const key = `${python}\n${server}\n${studio}`;
     if (!this._client || this._clientKey !== key) {
       if (this._client) this._client.dispose();
       this._client = new McpClient({
         python,
         server,
+        env: studio ? { REACH_HALO_MAP_STUDIO: studio } : {},
         log: (l) => this.log.info(l),
         clientVersion: this.context.extension.packageJSON.version,
       });
@@ -566,6 +569,7 @@ function activate(context) {
   languageFeatures.register(context);
   const cmd = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, guard(app, fn)));
   playlistsView.register(app, context, cmd, withProgress);
+  mapTools.register(app, cmd, { withProgress, showOverview: (file) => OverviewPanel.show(app, file, "map") });
 
   // Filter: narrows a view's lists by text and by folder. The text lasts until cleared; hidden folders are remembered.
   const setFilter = (kind, text, hidden) => {
@@ -818,34 +822,17 @@ function activate(context) {
     }
   });
 
+  // A map's title is edited on its page; a gametype's is the first page of Edit Settings.
   cmd("reachWorkshop.retitle", async (target) => {
-    const file = await fileFrom(target, target && target.kind);
+    const file = targetPath(target) || (await pickFile("map"));
     if (!file) return;
+    if (!/\.mvar$/i.test(file)) return vscode.commands.executeCommand("reachWorkshop.editSettings", target);
     const s = await app.client().call("mcc_read_strings", { path: file });
     if (s.protected) {
-      vscode.window.showWarningMessage(`${path.basename(file)} is a protected built-in file. Copy it to your saved files first.`);
+      vscode.window.showWarningMessage(`${path.basename(file)} is one of MCC's own maps, so it can't be changed.`);
       return;
     }
-    const title = await vscode.window.showInputBox({
-      title: `Title of ${path.basename(file)}`,
-      value: s.title,
-      prompt: "1 to 32 characters.",
-      validateInput: (v) => (v.length < 1 || v.length > 32 ? `${v.length} characters: the title must be 1 to 32.` : null),
-    });
-    if (title === undefined) return;
-    const description = await vscode.window.showInputBox({
-      title: `Description of ${path.basename(file)}`,
-      value: s.description,
-      prompt: "1 to 127 characters.",
-      validateInput: (v) => (v.length < 1 || v.length > 127 ? `${v.length} characters: the description must be 1 to 127.` : null),
-    });
-    if (description === undefined) return;
-    if (title === s.title && description === s.description) return;
-    const r = await app.client().call("mcc_set_strings", { path: file, title, description });
-    OverviewPanel.refreshAll();
-    app.refreshTrees();
-    await alphabetize.auto(app);
-    vscode.window.showInformationMessage(`Saved the new title and description. The old file was backed up${r.backup ? ` (${r.backup})` : ""}.`);
+    return OverviewPanel.show(app, file, "map", { editTitle: true });
   });
 
   cmd("reachWorkshop.makeForgeCopy", async (target) => {

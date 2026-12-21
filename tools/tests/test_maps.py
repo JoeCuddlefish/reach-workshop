@@ -202,6 +202,12 @@ def tools():
         v = good("map_check", map="Big", gametype="slayer_054.bin")
         check("zone_c" in v["labels_only_on_map"], "labels the gametype doesn't know are listed")
 
+        err, v = c.call("map_open", map=stock.name)
+        check(err and "own maps" in v["error"], "MCC's own maps aren't opened for editing")
+        good("map_new", base="Forge World", name="Nothing Here")
+        err, v = c.call("map_open", map="Nothing Here.mvar")
+        check(err and "empty map" in v["error"], "nor an empty map, which Halo Map Studio can't edit")
+
         print("\n[picture]")
         v = good("map_picture", map="Copy", size=[640, 360])
         check(Path(v["picture"]).read_bytes()[:4] == b"\x89PNG" and v["objects_outside_playable_space"] is not None, f"saved a picture: {v}")

@@ -1,115 +1,113 @@
 # Reach Workshop
 
-One place to see, edit, compile and hot reload Halo: Reach gametypes and maps, by hand or with an AI agent. Everything runs through [ReachVariantTool](https://github.com/DavidJCobb/ReachVariantEditor)'s headless mode and the ReachVariantTool MCP server, the same tools an agent uses, so you and the agent always get the same results, backups and safety checks.
+See, edit, compile and hot reload Halo: Reach gametypes and maps in VS Code, by hand or with an AI. It runs on the same tools an AI uses, so you
+both get the same results, backups and safety checks.
 
-Hot reload is for **offline play with Easy Anti-Cheat off**. It only writes a file to MCC's hot reload folder (as Universal Gametype Editor does); nothing reads or changes the game's memory, and it refuses while MCC is running with Easy Anti-Cheat.
+For **offline play with Easy Anti-Cheat off**. It only works on files; nothing reads or changes the game's memory.
 
-## What it does
+## Setup
 
-- **Reach sidebar**
-  - **Projects**: your gametype projects and Megalo scripts (`.megalo`, `.rvt`, and `.lua` files that contain Megalo), in the folders they're in on your PC. A project shows where its script is, because its gametype is usually in MCC's folder.
-    - **Projects** have a blue icon, and Build and Build + Hot Reload buttons. Open one for its script, settings and gametype. Scripts that aren't in a project yet have a Link button.
-    - Folders start closed unless a project is right inside them, so archives stay out of the way. What you open or close is remembered. Right-click a folder for **Hide Folder**: it moves to **Hidden folders** at the bottom, and nothing in it is changed.
-    - The **search** button narrows the list by name or folder as you type, hidden folders included.
-    - The **folder** button adds a folder to the window; **+** makes a new project. Right-click a top folder for **Remove Folder from Workspace**, which takes it out of the window without deleting anything.
-  - **Gametypes (.bin)** and **Maps (.mvar)**, each in four groups, with a file count on each:
-    - **This Workspace**: files in the folders open in VS Code, by folder. Folders named in `reachWorkshop.excludeFolders` (build output and the like) are left out.
-    - **Saved (My Files)**: your MCC Local Files. Only these can be uploaded to File Share.
-    - **Recents**: MCC's temporary copies of maps and gametypes from other players' games, newest first, with the date MCC saved each one.
-    - **Built-in**: MCC's install folder. Stock files are protected.
+The extension needs the rest of [Reach Workshop](https://github.com/JoeCuddlefish/reach-workshop#set-it-up): download it, and run `setup.cmd` in
+its folder. That folder is found by itself when it's open in VS Code, or next to a folder that is. Otherwise run
+**Reach: Locate ReachVariantTool AI Tools Folder…**.
 
-    Each file shows its in-game title, sorted A to Z. Files damaged by an earlier title edit get a warning icon and a Repair action. The **search** button finds any map or gametype by title, file name or description, and opens its Overview; its top row picks which folders it searches (Recents are left out until you check them). The **filter** button narrows the lists themselves: type text, and uncheck folders to hide them (hidden folders are remembered).
-  - **Backups** (collapsed at the bottom of the sidebar): every file the tools have replaced or renamed, newest first, with Restore. For a project, **Restore an Earlier Build…** on its right-click menu is quicker.
-  - **Playlists**: MCC's Custom Games Browser playlist as MCC has it now (each entry's gametype and maps), and your own playlists (`*.reach-playlist.json`). Edit one in a small editor (entries, a gametype each, maps with counts; the pickers search as you type, and only offer maps the gametype allows) and **Make Current in MCC** to send it. Click **In MCC now** to edit MCC's playlist itself, then **Save to MCC**. If MCC is open, the playlist waits and goes in once MCC closes: MCC would save its own copy over it. Renames keep playlists pointing at the right files, and **Fix Renamed Files** repairs ones lost to earlier renames.
-- **Alphabetize** (the sort button on Gametypes and Maps): MCC lists maps and gametypes by file name, so this renames files to match their titles.
-  - Checkboxes choose the folders: Saved gametypes, Saved maps, Built-in gametypes and Built-in maps (all four by default). Stock MCC files and Recents are never renamed.
-  - It shows every rename before doing it. Each run is one backup that Undo (or Backups) reverses, and linked projects are updated to the new names.
-  - When several files share a title, the one already named after it (or the oldest) keeps the plain name and the others get the date they were saved: `My Gametype 2026-12-19 1154.bin`.
-  - **Automatic renaming** (the preview's **Rename and Turn On Auto** button, or the `reachWorkshop.autoAlphabetize` setting): checks when VS Code opens, when you refresh, and after you build, copy or retitle into MCC. The first time the extension finds MCC files out of order, it asks.
-- **Overview panel** for any gametype: title, description, authors, file space used, script limits (triggers, conditions, actions, strings, options and more against their maximums), scripted options, traits, stats and Forge labels, and buttons for everything you can do with it. Maps show their title, description and damage check, and their **contents**: base map, budget, Forge labels (and which labels your project gametypes need that the map lacks), object types, and every object with its name, label, team, spawn sequence, respawn time, physics and position, with a filter. Object names need Sopitive's [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio) on this PC (setting `reachWorkshop.haloMapStudio`); without it, objects show a number. Double-clicking an `.mvar` in VS Code's Explorer opens it there too.
-- **Megalo editing**
-  - Syntax highlighting for `.megalo` files. `.rvt` files, and `.lua` files that contain Megalo, open as Megalo too.
-  - **Suggestions** as you type: functions, variables and your own aliases, functions and enums, going by what's before the dot. Only conditions show up between `if` and `then`. Arguments suggest the values they take (object types, sounds, incidents, icons…).
-  - **Hover** over anything for what it does, its arguments, and a link to the documentation. For an alias: what it stands for, and the comment next to it. **F12** goes to where it's made.
-  - Works alongside Unfunkable's [Reach Variant Tool](https://marketplace.visualstudio.com/items?itemName=unfunkable.reachvarianttool) extension. When it's installed, detected scripts open in its `rvt` language, which has its own suggestions for built-in names; Reach Workshop then adds only what it leaves out, so nothing is listed twice. You don't need it.
-  - Compile errors and warnings are underlined as you save, using RVT's own compiler, and listed in the Problems panel.
-  - The status bar shows the actions, conditions and file space used.
-- **Settings editing**: a project's settings file (`*.reach-settings.json`) gets autocomplete, hover help, allowed values and range checks for every setting RVT can edit. RVT's import errors are underlined on the exact key.
-- **Edit Settings**: every setting as a form, with **Set to me** on Created by and Modified by (Title and Description) for older gametypes (MCC shows the author by Xbox ID; without yours it says 343 Industries; new gametypes and builds of your own set it by themselves), like RVT's own editor (right-click a gametype or project, the gearwheel on a settings file, or the Overview). Dropdowns, checked number ranges, color pickers, per-language names, RVT's names instead of numbers (category, icon, loadout names, maps, every lobby option on Option Visibility), search across all sections, and the script's options, trait sets, stats, widgets, Forge labels and strings by name, with add and remove. On a settings file it edits the file in place, comments and all, saving as you go, and shows the gametype's values for anything the file leaves out; Build or Build + Hot Reload from the form, Export (for RVT), and a Build Options page for inline if-blocks. The gametype icon shows its picture. On a gametype, changes wait for **Save to Gametype**, which backs it up first.
-- **Build** (Ctrl+Shift+B in a script) applies the settings and compiles the script into the output gametype. **Build and Hot Reload** (F5) also sends it to MCC. Then, in game: pause menu → Hot Reload → OK. Each build is kept with the script and settings that made it: **Restore an Earlier Build…** (right-click a project) puts all three back together, can compare the script with yours first, and can be undone. A quiet, low sound plays when a build finishes, reaches MCC, or fails (`reachWorkshop.sounds` turns them off).
-- **Make Forge Copy…** (right-click a gametype, or its Overview): a one-time copy with the same script and settings as a Forge gametype. From then on it's a separate gametype to change for Forge; builds of the original don't touch it. Hot reload the Forge copy while in a Forge game.
-- **Titles and descriptions** for maps and gametypes, edited safely (the String Editor's features, with backups), plus **Repair** for files damaged by older String Editor versions.
-- **AI access**
-  - VS Code's own chat agent gets all of the tools automatically.
-  - **Reach: Set Up AI Access for This Folder** writes a `.mcp.json`, so Claude Code and other agents can use them in that folder too.
+A short guide opens with VS Code until you have a project. To see it again, run **Reach: Get Started**.
 
-## Projects
+## The Reach sidebar
 
-New here? A short guide opens with VS Code until you have a project. To see it again, run **Reach: Get Started** (or open it from the **…** menu of the Projects view).
+| | |
+|---|---|
+| **Projects** | Your scripts and the gametypes they build, in the folders they're in. Projects have a blue icon and Build buttons; other scripts have a Link button. Right-click a folder to hide it or take it out of the window. |
+| **Gametypes** and **Maps** | What's in this workspace, Saved (My Files), Recents (from other players' games) and Built-in, by title. MCC's own files are protected. Click one for its Overview. |
+| **Playlists** | What the Custom Games Browser plays, and playlists of your own. |
+| **Backups** | Every file that was replaced or renamed, with Restore. |
 
-**New Project from Gametype…** (on any gametype, or in the Projects view) creates a folder:
+The buttons above each list search, filter, sort and add. **+** on Maps makes a new empty map; on Projects, a new project.
 
-```
-My Gametype/
-  My Gametype.reach.json            the project
-  My Gametype.megalo                the script, decompiled; edit it
-  My Gametype.reach-settings.json   the settings; edit them, or delete any you don't want to manage here
-  base/<original>.bin               a copy of the gametype that builds start from; never changed
-  My Gametype.bin                   the build output
-```
+## Gametypes
 
-Already have a script? Click 🔗 next to it in **Projects** (or right-click it, or run **Reach: Link Script to a Gametype…**), then:
+**Start a project** in one of two ways:
 
-- **Pick a gametype you already have**, and you're done: builds save over it, and the old file is backed up every time. Its settings, title and description are kept; its script is replaced. **Browse…** takes any `.bin` on your PC. Below it are gametypes whose names match the script's (shared words, the title's initials such as `TK_main.lua` for "Team King", or one in the same folder), then your other ones. Linked ones say what they're linked to. Recents aren't listed.
-- **Pick New gametype…**, and it asks where it goes, what it starts from, and its title. The file is named after the title. It can go in:
-  - **Built-in**: shows up in-game without restarting MCC, best while testing.
-  - **Saved (My Files)**: the only place File Share uploads from.
-  - **Next to the script**, or a **custom location**: stays out of MCC's menus. Hot reload still works.
-- **Pick one of MCC's own gametypes**, and it makes a new one from it, because those can't be changed.
+- **New Project from Gametype…** (right-click any gametype) makes a folder with its script, its settings and a copy to start from.
+- **Link** (🔗 next to a script) connects a script you have to a gametype. Pick one you already have and builds save over it, backed up every
+  time. Or pick **New gametype…**: Built-in is best while testing (no restart needed); only Saved can be uploaded to File Share.
 
-The settings are kept in a `.reach-settings.json` file next to the script, which every build applies. It's "JSON with Comments": `//` and `/* */` comments and trailing commas are fine.
+A script can only use the options, traits, stats, widgets and Forge labels its gametype defines. So it's test compiled before linking, and a new
+gametype gets whatever the script uses.
 
-**Reach: Link Script to a New Gametype…** (also on the script's right-click menu) goes straight to making a new gametype. The new file is only created once you've answered everything. The "start from" list begins with **Default settings**: a copy of MCC's stock Slayer (the game's default settings, every map, empty description; pick another with the `reachWorkshop.defaultGametype` setting), then Browse, then every gametype. A new gametype also gets whatever the script uses (its scripted options, player traits, stats, HUD widgets and Forge labels): copied from the gametype the script best matches, or blank numbered ones to name in **Edit Settings**. Default settings leaves out Slayer's own options and labels.
+**Write the script.** You get suggestions, hover help, F12 to go to where a name is made, and errors underlined when you save. The status bar
+shows how much of the script limits is used. Works with or without Unfunkable's
+[Reach Variant Tool](https://marketplace.visualstudio.com/items?itemName=unfunkable.reachvarianttool) extension.
 
-Before linking, it checks that the script compiles into the gametype. A script can only use the options, player traits, stats, HUD widgets and Forge labels its gametype defines (in RVT, those live in the gametype, not the code), so an existing script needs the gametype it was written for; if it doesn't fit, you see the errors and can pick another gametype or link anyway.
+**Change settings** with **Edit Settings** (the gearwheel): every setting as a form, with search. For a project it edits the settings file, and
+the next build applies it. For a gametype on its own, choose **Save to Gametype**. **Set to me** makes you the author in MCC.
 
-If a script sits next to a gametype with the same file name, you're offered the link when you add the folder or open VS Code. You're asked once per script.
+**Build and play:**
 
-It writes `<script name>.reach.json` next to the script, so several scripts can share one folder.
+| | |
+|---|---|
+| **Build** (Ctrl+Shift+B) | Puts the script and settings in the gametype. |
+| **Build and Hot Reload** (F5) | Also sends it to MCC. Then in the game: pause menu → **Hot Reload** → **OK**. |
+| **Restore an Earlier Build…** (right-click a project) | Puts back an older gametype with the script and settings that made it. |
+| **Make Forge Copy…** (right-click a gametype) | A one-time Forge version, separate from then on. |
 
-The game only ever sees the files in MCC's folders. Your project folder can be anywhere. Builds go to `output`, and every file a build replaces is backed up first. Hot reload doesn't need the gametype installed: it sends the build straight to the game.
+## Maps
 
-The project file is plain JSON:
+Click a map to see its picture, budget, Forge labels and every object on it. From there:
+
+- **Show Picture** draws it without starting the game (about ten seconds).
+- **Check with a Gametype…** shows which of the gametype's labels are on the map, how many spawn points it has, and what's missing.
+- **Edit in Halo Map Studio** opens it in 3D, backed up first. The page updates when you save there.
+
+**+** makes an empty map on a base map you pick. Fill it in Forge, or ask an AI to.
+
+Object names, pictures and 3D editing use Sopitive's [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio), which setup downloads.
+
+## Titles, names and playlists
+
+- **Titles and descriptions:** a map's are on its page (**Edit Title and Description**), a gametype's on the first page of **Edit Settings**. **Repair** fixes files that older String Editor versions damaged.
+- **Alphabetize** (the sort button) renames files to match their titles, because MCC sorts by file name. It shows every rename first, can be
+  undone, and can run by itself.
+- **Playlists:** click **In MCC now** to change what MCC plays, or make your own and choose **Make Current in MCC**. While MCC is open, changes
+  wait and go in when it closes. **Fix Renamed Files** repairs entries lost to renames.
+
+## With an AI
+
+VS Code's own chat gets the tools by itself. For Claude Code and others in another folder, run **Reach: Set Up AI Access for This Folder**.
+
+## Project files
+
+A project is a small `<name>.reach.json` file next to the script:
 
 ```json
 {
   "variant": "base/My Gametype.bin",
-  "script": "my_gametype.lua",
+  "script": "my_gametype.megalo",
   "settings": "My Gametype.reach-settings.json",
   "output": "My Gametype.bin",
   "inline_ifs": false
 }
 ```
 
-`inline_ifs` sets the compiler's "inline if-blocks" option, which changes the compiled output (and whether a large script fits). Leave it out to use the setting from ReachVariantTool's Options window.
+`variant` is what builds start from and `output` is what they save. `inline_ifs` is the compiler's "inline if-blocks" option, which decides
+whether some large scripts fit; leave it out to use ReachVariantTool's own setting. The settings file takes `//` comments, and gets suggestions
+and checking of its own.
 
-## Setup
-
-The extension needs the rest of [Reach Workshop](https://github.com/JoeCuddlefish/reach-workshop#set-it-up): download it, and run `setup.cmd` in its folder. The extension finds that folder automatically when it's open in VS Code, or one level above an open folder. Otherwise run **Reach: Locate ReachVariantTool AI Tools Folder…** and pick it. It also needs Python 3.10 or newer (the `reachWorkshop.python` setting, default `python`).
-
-## Settings
+## Options
 
 | Setting | Default | |
 |---|---|---|
 | `reachWorkshop.toolsFolder` | (found automatically) | The folder you put Reach Workshop in. |
-| `reachWorkshop.python` | `python` | Python 3 command for the tools server. |
-| `reachWorkshop.checkOnSave` | `true` | Compile-check scripts when saved. Nothing is written to the gametype. |
+| `reachWorkshop.python` | `python` | The command that starts Python 3.10 or newer. |
+| `reachWorkshop.haloMapStudio` | (found automatically) | Halo Map Studio's folder. |
+| `reachWorkshop.checkOnSave` | `true` | Test compile scripts when you save them. |
+| `reachWorkshop.sounds` | `true` | Quiet sounds when a build finishes, reaches MCC or fails. |
 | `reachWorkshop.detectMegaloInLua` | `true` | Open `.lua` files that contain Megalo as Megalo. |
-| `reachWorkshop.inlineIfs` | `null` | Default "inline if-blocks" option for projects that don't set one. |
-| `reachWorkshop.excludeFolders` | `build`, `CMakeFiles`, `node_modules`, `.git`, `.vs`, `dist`, `backups` | Folder names left out of **This Workspace** and the scripts list. |
-| `reachWorkshop.autoAlphabetize` | `null` (asks once) | Keep MCC file names matching their titles automatically. |
-| `reachWorkshop.alphabetizeFolders` | all four | Which of Saved/Built-in gametypes/maps alphabetize covers. |
-| `reachWorkshop.defaultGametype` | `slayer_054.bin` | What **Default settings** copies for a new gametype: a file name in Built-in, or a full path. |
+| `reachWorkshop.inlineIfs` | `null` | "Inline if-blocks" for projects that don't set it. |
+| `reachWorkshop.excludeFolders` | `build`, `dist`, `node_modules`… | Folder names left out of the lists. |
+| `reachWorkshop.autoAlphabetize` | `null` (asks once) | Keep file names matching titles. |
+| `reachWorkshop.alphabetizeFolders` | all four | Which folders Alphabetize covers. |
+| `reachWorkshop.defaultGametype` | `slayer_054.bin` | What **Default settings** copies for a new gametype. |
 
 ## Credits
 

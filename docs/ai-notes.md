@@ -2,12 +2,12 @@
 
 What went wrong while building these with AI, and what fixed it. Start with [AGENTS.md](../AGENTS.md); read this before making a map or
 gametype. Last updated
-2026-12-19, with Halo Map Studio 1.8.0 and RVT 2.3.4.
+2026-12-21, with Halo Map Studio 1.8.0 and RVT 2.3.4.
 
 ## Ground rules
 
 - Offline only, with Easy Anti-Cheat off.
-- Work on files. Don't read or write MCC's memory unless the user asks for that themselves.
+- Work on files. Never read or write MCC's memory.
 - **The user defines the requirements.** A map loads with anything on it. Whether a gametype works there depends on that gametype: which
   labels it looks for, what the spawn sequences mean, which teams and zones it expects. Ask, or read the script. Don't carry one
   gametype's rules over to another.
@@ -110,12 +110,15 @@ The map tools only use it for names, ground height and pictures. If you script i
 | A picture is missing spawns, hills and other markers. | They are hidden in `--script` mode. | Set `HMS_SHOW_MARKERS=1`. |
 | An object sinks or floats after `settle`. | The drop test is unreliable on terrain. | Look straight down and `place` something, then read its height. |
 | The file was saved under a different name. | `save as` drops the word "as" from the path, and repeated spaces become one. `screenshot` paths can't have spaces. | Work in a temp folder with plain names. |
+| It opens, but not on the map in `HMS_MVAR`. | It opens that map only after a base map has loaded, and loads none by itself. In a window that's in the background, loading takes most of a minute. | `map_open` also sets `HMS_MAP` to the base map's `.map` file. |
+| An empty map never opens, and Save stays off. | It takes "no objects" for "not ready yet". | Put one object on it first. |
 | `--dump-palette` fails for a map name. | It needs the full path to the `.map` file. | Give the full path. |
 
 ## Other tools
 
 | Tool | Use it for | Limits |
 |---|---|---|
+| **[MegaloEvolved](https://github.com/craftycodie/MegaloEvolved)** | Writing official Megalo: Bungie's `.txt` source format, from the Halo: Reach Editing Kit. | A different language from ReachVariantTool's. Don't mix them: these tools don't compile it. |
 | **[Mjolnir](https://github.com/Waffle1434/Mjolnir-Forge-Editor)** (Blender) | Building by hand: arrays, curves, prefabs. | Reads and writes MCC's memory during a live Forge session. It can't open `.mvar` files. Its own warning says it can crash MCC or corrupt a map. |
 | **Blender MCP servers** | Letting an AI control Blender. Not used here for now. | They know nothing about Halo; getting a Forge map in or out still goes through Mjolnir. [Blender's own](https://projects.blender.org/lab/blender_mcp) needs Blender 5.1 or newer; the [community one](https://github.com/ahujasid/mcp-for-blender) says 3.0 or newer. Both run AI-written code inside Blender. |
 | **[Foundry](https://github.com/ILoveAGoodCrisp/Foundry)** (Blender) | New levels, models and animations for the Halo Reach Editing Kit. | Not for Forge maps. Needs Blender 5.3 or newer and the Editing Kit. |

@@ -19,8 +19,7 @@ hot reload the gametype without leaving the match.
 - **Testing:** hot reload a gametype into a running custom game, and check that a map has what a gametype needs.
 - **Organizing:** retitle, rename and sort maps and gametypes, repair damaged ones, and set up playlists.
 
-There are two ways in: **33 tools for AI apps** (an MCP server), and the **Reach Workshop extension** for VS Code, which runs on the same tools.
-Building maps is only in the AI tools for now; the extension shows what's on a map.
+There are two ways in: **35 tools for AI apps** (an MCP server), and the **Reach Workshop extension** for VS Code, which runs on the same tools.
 
 ## What you need
 
@@ -28,7 +27,7 @@ Building maps is only in the AI tools for now; the extension shows what's on a m
 |---|---|---|
 | Windows 10 or 11 | Required | |
 | Halo: The Master Chief Collection, with Halo: Reach | Required | Tested with the Steam version |
-| [Python](https://www.python.org/downloads/) 3.10 or newer | Required | Tick **Add python.exe to PATH** in its installer |
+| [Python](https://www.python.org/downloads/) 3.10 or newer | Required | Setup offers to install it |
 | [ReachVariantTool](https://github.com/JoeCuddlefish/ReachVariantEditor/releases), the build with hot reload | Required | Setup downloads it |
 | [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio) | For making maps | Setup downloads it |
 | An AI app that can use MCP tools, such as [Claude Code](https://claude.com/claude-code) | To use it with AI | |
@@ -36,7 +35,7 @@ Building maps is only in the AI tools for now; the extension shows what's on a m
 
 ## Set it up
 
-1. Download the **Source code (zip)** from the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases) and extract it somewhere you'll keep it.
+1. Download **ReachWorkshop.zip** from the [newest release](https://github.com/JoeCuddlefish/reach-workshop/releases) and extract it somewhere you'll keep it.
 2. Double-click **`setup.cmd`** in that folder. It shows what's ready and what's missing, and asks once before downloading anything.
 3. Open the folder in your AI app or in VS Code.
 
@@ -93,6 +92,9 @@ Start with **[AGENTS.md](AGENTS.md)**: which tool does what, the steps for a gam
 | [FEATURES.md](FEATURES.md) | Everything it can do, and what's not done yet |
 | [docs/how-it-works.md](docs/how-it-works.md) | How the parts fit together, building from source, tests |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | Whose work this is built on |
+
+**Want to write Megalo the way Bungie did?** Get [MegaloEvolved](https://github.com/craftycodie/MegaloEvolved), an editor for the official `.txt`
+format of the Halo: Reach Editing Kit. Reach Workshop uses ReachVariantTool's language instead, and doesn't open those scripts.
 
 ## Credits and license
 

@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from . import config, mapfile
+from . import config, mapfile, mcc_strings
 
 EXE = "hms-app.exe"
 
@@ -114,6 +114,18 @@ def item_types():
             for _, o in m.objects():
                 seen[names.get(o.item)][o.type] += 1
     return {name: types.most_common(1)[0][0] for name, types in seen.items()}
+
+
+def open_map(map_path):
+    """Opens Halo Map Studio's window on a map. It keeps running after this server stops."""
+    exe = find_exe()
+    # It opens the map once the base map is loaded, so it needs to be told both.
+    base = base_maps().get(mcc_strings.base_map_id(Path(map_path).read_bytes()))
+    if not base or not base[1].is_file():
+        raise StudioError("The base map this map is made on isn't installed.")
+    env = {**os.environ, "HMS_MVAR": str(map_path), "HMS_MAP": str(base[1])}
+    subprocess.Popen([str(exe)], cwd=str(exe.parent), env=env, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x00000200)  # CREATE_NEW_PROCESS_GROUP
 
 
 def _script(map_path, lines, env=None, timeout=180):

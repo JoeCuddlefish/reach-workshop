@@ -87,7 +87,8 @@ function read(file) {
     labelCounts: count("label"),
     typeCounts: count("typeName"),
     objects,
-    warnings: v.warnings,
+    // A changed title leaves an old checksum behind. The game ignores it, so there is nothing to tell anyone.
+    warnings: v.warnings.filter((w) => !/SHA-1/.test(w)),
   };
 }
 

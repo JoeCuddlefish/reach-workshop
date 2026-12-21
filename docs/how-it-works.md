@@ -19,6 +19,7 @@ The extension is a client of the same server an AI uses, so both get the same re
 | `protocol.py`, `__main__.py` | The MCP server itself, and the command line |
 | `config.py` | Where MCC, ReachVariantTool and the other folders are |
 | `rvt.py` | Runs ReachVariantTool and reads its report |
+| `bungie.py` | Searches Bungie's scripts in the user's Editing Kit |
 | `script_fit.py` | Works out what a script needs from its gametype |
 | `projects.py` | Writes project files, and adds folders to VS Code |
 | `hotreload.py` | Converts a gametype to the file that MCC hot reloads |
@@ -78,6 +79,7 @@ They work on copies in a temp folder, and need MCC and what setup downloads. The
 |---|---|
 | `python tools\tests\test_maps.py` | Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, and each map tool works |
 | `python tools\tests\test_setup.py` | Updating with `setup.cmd`: what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
+| `python tools\tests\test_bungie.py` | Searching Bungie's scripts, with a made-up Editing Kit |
 | `python tools\tests\test_playlists.py` | Playlist changes wait while MCC is open, and go in when it closes |
 | `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |
 | `node vscode\reach-workshop\test\unit.js` | The extension's own parts, against the real server |
@@ -86,3 +88,6 @@ They work on copies in a temp folder, and need MCC and what setup downloads. The
 | `tools\tests\mcp_reproduce_reference.py` | Rebuilds a gametype from stock Slayer and compares the bytes |
 
 To package the extension: `python vscode\reach-workshop\scripts\package.py`.
+
+A release has two files: the `.vsix`, and `ReachWorkshop.zip`, which people download to set it up. Make the zip from the release's commit:
+`git archive --format=zip --prefix="Reach Workshop/" -o vscode/reach-workshop/dist/ReachWorkshop.zip HEAD`. Updates use GitHub's own source zip.

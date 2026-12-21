@@ -39,6 +39,17 @@ for (const sub of ["game_variants", "map_variants"]) {
   if (!fs.existsSync(from)) continue;
   for (const f of fs.readdirSync(from)) if (/\.(bin|mvar)$/i.test(f)) fs.copyFileSync(path.join(from, f), path.join(to, f));
 }
+// The base maps themselves are big: a link, which the tools only read through. Removed again below.
+const mapsLink = path.join(fakeInstall, "haloreach", "maps");
+if (fs.existsSync(path.join(realInstall, "haloreach", "maps")) && !fs.existsSync(mapsLink)) fs.symlinkSync(path.join(realInstall, "haloreach", "maps"), mapsLink, "junction");
+const unlinkMaps = () => {
+  try {
+    if (fs.lstatSync(mapsLink).isSymbolicLink()) fs.unlinkSync(mapsLink);
+  } catch {
+    /* there was none */
+  }
+};
+process.on("exit", unlinkMaps);
 const config = {
   reference: process.env.REACH_TEST_GAMETYPE || path.join(realInstall, "haloreach", "game_variants", "koth_054.bin"),
   script: process.env.REACH_TEST_SCRIPT || null, // null: the gametype's own script, decompiled
@@ -70,6 +81,7 @@ proc.on("exit", (code) => {
   console.log(out);
   const failed = code !== 0 || /FAIL/.test(out);
   console.log(failed ? `failed (VS Code exit code ${code})` : "all passed");
+  unlinkMaps(); // before the folder is deleted, so nothing can reach through it
   if (!failed) fs.rmSync(root, { recursive: true, force: true });
   process.exit(failed ? 1 : 0);
 });

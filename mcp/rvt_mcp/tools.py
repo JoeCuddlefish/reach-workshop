@@ -7,7 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, backups, config, hotreload, map_edit, mapfile, mapstudio, mcc_strings, playlists, projects, rvt, jsonc, script_fit
+from . import __version__, backups, bungie, config, hotreload, map_edit, mapfile, mapstudio, mcc_strings, playlists, projects, rvt, jsonc, script_fit
 from .protocol import Server, ToolError
 
 INSTRUCTIONS = """\
@@ -1294,6 +1294,56 @@ def map_picture(map, output=None, camera=None, look_at=None, size=(1280, 720)):
     outside = mapstudio.picture(path, out, camera, look_at, [int(v) for v in size])
     return {"picture": str(out), "camera": [round(c, 2) for c in camera], "look_at": [round(c, 2) for c in look_at],
             "objects_outside_playable_space": outside}
+
+
+@server.tool("map_open",
+             "Open a map in Halo Map Studio, for the user to edit by hand in 3D. Backs it up first, because Halo Map Studio saves over "
+             "the file itself. Only when the user wants its window; to change a map yourself, use map_edit.",
+             {"type": "object", "properties": {"map": MAP_ARG}, "required": ["map"]})
+@_map_errors
+def map_open(map):
+    path = _resolve_map(map)
+    if mcc_strings.is_protected(path):
+        raise ToolError(f"{path.name} is one of MCC's own maps. Copy it with map_new first, and open the copy.")
+    mapstudio.find_exe()
+    if not any(mapfile.MapFile.load(path.read_bytes()).slots):
+        raise ToolError("Halo Map Studio doesn't open an empty map. Add something first (map_edit, or in Forge), such as a spawn point.")
+    backup = backups.backup_files("map_open", [path])
+    mapstudio.open_map(path)
+    return {"opened": str(path), "backup": backup, "note": "Loading takes up to a minute. Its File menu saves the map. Built-in maps show up in the game after leaving the menu and coming back."}
+
+
+@server.tool("rvt_bungie_scripts",
+             "Read Bungie's own commented scripts for Halo: Reach's built-in modes (King of the Hill, CTF, Invasion, Oddball…), from the Editing "
+             "Kit on this PC. Use it to see how a built-in mode does something. For anything the game doesn't do itself, the community "
+             "snippets and gametypes in rvt-ai-docs go much further: look there first. These are in another language, which rvt_compile "
+             "doesn't accept: translate with guides/bungie-scripts.md in rvt-ai-docs. They're Microsoft's: don't copy them into anything shared. "
+             "No arguments lists the files.",
+             {"type": "object", "properties": {
+                 "search": {"type": "string", "description": "Words a line must all have, for example 'hud_widget_set_text' or 'trigger hill'."},
+                 "file": {"type": "string", "description": "Read this file, or search only in it. For example koth or simple/koth/1."},
+                 "offset": {"type": "integer", "default": 1, "description": "First line to read."},
+                 "limit": {"type": "integer", "default": bungie.LINES}}})
+def rvt_bungie_scripts(search=None, file=None, offset=1, limit=bungie.LINES):
+    try:
+        if search and search.strip():
+            found, total = bungie.search(search, file)
+            return {"matches": found, "total": total, **({"note": "Some were left out. Search in one file, or with more words."} if total > len(found) else {})}
+        if file:
+            name, path = bungie.find_file(file)
+            text = bungie.lines(path)
+            offset, limit = max(1, int(offset)), max(1, min(int(limit), 1000))
+            part = text[offset - 1:offset - 1 + limit]
+            end = offset - 1 + len(part)
+            return {"file": name, "lines": len(text), "from": offset, "text": "\n".join(part), **({"next_offset": end + 1} if end < len(text) else {})}
+        names = list(bungie.files())
+        return {"folder": str(bungie.folder()), "start_with": "simple/slayer/1 and simple/koth/1 to 6: short, and each adds one thing",
+                "scripts": [n for n in names if "/" not in n], "tutorials": [n for n in names if n.startswith("simple/")],
+                "included_by_scripts": [n for n in names if n.startswith(("includes/", "object_lists/"))]}
+    except bungie.NotInstalled as e:
+        raise ToolError(str(e))
+    except (ValueError, OSError) as e:
+        raise ToolError(str(e))
 
 
 @server.tool("mcc_author",

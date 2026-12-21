@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.3.8",
+  "version": "0.4.0",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -87,7 +87,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.3.8",
+          "title": "Reach Workshop 0.4.0",
           "icon": "media/reach.svg"
         }
       ]
@@ -301,7 +301,7 @@
       },
       {
         "command": "reachWorkshop.retitle",
-        "title": "Change Title and Description...",
+        "title": "Edit Title and Description",
         "category": "Reach"
       },
       {
@@ -399,6 +399,12 @@
         "icon": "$(tools)"
       },
       {
+        "command": "reachWorkshop.newMap",
+        "title": "New Empty Map…",
+        "category": "Reach",
+        "icon": "$(add)"
+      },
+      {
         "command": "reachWorkshop.newPlaylist",
         "title": "New Playlist…",
         "category": "Reach",
@@ -477,6 +483,11 @@
           "command": "reachWorkshop.clearFilterGametypes",
           "when": "view == reachWorkshop.gametypes && reachWorkshop.gametypesFiltered",
           "group": "navigation@2"
+        },
+        {
+          "command": "reachWorkshop.newMap",
+          "when": "view == reachWorkshop.maps",
+          "group": "navigation@0"
         },
         {
           "command": "reachWorkshop.filterMaps",

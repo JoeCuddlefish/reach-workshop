@@ -22,7 +22,7 @@ download the `.vsix` from the [latest release](https://github.com/JoeCuddlefish/
 
 **Claude Code, in this folder:** open the folder and allow the `rvt` server when it asks. That's all.
 
-**Claude Code, in every folder:** run this once, with your own path.
+**Claude Code, in every folder:** say yes when setup asks, or run this once with your own path.
 
 ```powershell
 claude mcp add --scope user rvt -- python "C:\Reach Workshop\mcp\rvt_mcp_server.py"
@@ -50,7 +50,7 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | What you see | What to do |
 |---|---|
 | Windows warns about `setup.cmd`. | That's because it was downloaded. Read it first if you like (it's short), then choose **More info** → **Run anyway**. |
-| "Reach Workshop needs Python 3.10 or newer" | Install [Python](https://www.python.org/downloads/) and tick **Add python.exe to PATH**. Then open a new window and run setup again. |
+| "Reach Workshop needs Python 3.10 or newer" | Press Enter to let setup install it. If that doesn't work, install [Python](https://www.python.org/downloads/) and tick **Add python.exe to PATH**. Then open a new window and run setup again. |
 | MCC isn't found. | Set `MCC_INSTALL` (below) to the folder that has `haloreach` in it. |
 | Saved gametypes aren't found. | Save any gametype in Halo: Reach once. MCC makes the folder then. |
 | ReachVariantTool is there but doesn't start. | Install the [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
@@ -69,6 +69,7 @@ Set these as environment variables if the defaults don't suit you.
 | `MCC_INSTALL` | Found through Steam or the Xbox app | MCC's folder |
 | `RVT_EXE` | `build\rvt\ReachVariantTool.exe` | ReachVariantTool |
 | `REACH_HALO_MAP_STUDIO` | `Halo Map Studio`, in or next to this folder | Halo Map Studio's folder |
+| `REACH_EDITING_KIT` | `HREK` in any Steam library | The Halo: Reach Editing Kit, if you have it. Lets AI look things up in Bungie's scripts. |
 | `RVT_MCP_WORKSPACE` | `workspace` | Where new gametypes and maps go if you don't say |
 | `RVT_MCP_BACKUP_DIR` | `backups` | Where backups go |
 

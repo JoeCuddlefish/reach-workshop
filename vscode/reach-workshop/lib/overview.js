@@ -6,6 +6,8 @@ const crypto = require("crypto");
 const fs = require("fs");
 const mapContents = require("./mapContents");
 const objectNames = require("./objectNames");
+const mapTools = require("./mapTools");
+const alphabetize = require("./alphabetize");
 
 const panels = new Map(); // path (lower case) -> OverviewPanel
 
@@ -37,11 +39,13 @@ function namesNote(why) {
 }
 
 class OverviewPanel {
-  static show(app, file, kind) {
+  /** With editTitle, a map's page opens with its title and description ready to change. */
+  static show(app, file, kind, { editTitle = false } = {}) {
     const key = path.resolve(file).toLowerCase();
     const existing = panels.get(key);
     if (existing) {
       existing.panel.reveal();
+      existing.editing = existing.editing || editTitle;
       existing.refresh();
       return existing;
     }
@@ -51,6 +55,7 @@ class OverviewPanel {
       retainContextWhenHidden: false,
     });
     const view = new OverviewPanel(app, panel, file, kind);
+    view.editing = editTitle; // read once the file has been
     panels.set(key, view);
     panel.onDidDispose(() => panels.delete(path.resolve(view.file).toLowerCase()));
     return view;
@@ -80,6 +85,8 @@ class OverviewPanel {
       if (!view) continue;
       panels.delete(oldKey);
       view.file = r.to_path;
+      if (view.kind === "map" && fs.existsSync(view.file)) mapTools.keepPicture(view.app, mapTools.pictureFile(view.app, r.from_path, fs.statSync(view.file).mtimeMs), view.file);
+      view.watch();
       view.panel.title = path.basename(r.to_path);
       panels.set(path.resolve(r.to_path).toLowerCase(), view);
       view.refresh();
@@ -93,7 +100,70 @@ class OverviewPanel {
     this.kind = kind || (/\.mvar$/i.test(file) ? "map" : "gametype");
     panel.iconPath = new vscode.ThemeIcon(this.kind === "map" ? "globe" : "game");
     panel.webview.onDidReceiveMessage((msg) => this.onMessage(msg));
+    panel.onDidDispose(() => {
+      this.closed = true;
+      this.watch(true);
+    });
+    this.watch();
     this.refresh();
+  }
+
+  /** A map can be changed by an AI, in Halo Map Studio or in Forge while it's shown here: then show the new version. */
+  watch(stop) {
+    if (this.watched) fs.unwatchFile(this.watched, this.changed);
+    this.watched = stop || this.kind !== "map" ? null : this.file;
+    this.changed = this.changed || (() => fs.existsSync(this.file) && this.refresh());
+    if (this.watched) fs.watchFile(this.watched, { interval: 1500, persistent: false }, this.changed);
+  }
+
+  async picture() {
+    this.drawing = true;
+    await this.refresh();
+    try {
+      await mapTools.makePicture(this.app, this.file);
+      this.pictureError = null;
+    } catch (e) {
+      this.pictureError = e.message;
+    }
+    this.drawing = false;
+    await this.refresh();
+  }
+
+  async checkGametype() {
+    const gametype = await mapTools.pickGametype(this.app, `Check ${path.basename(this.file)} with a Gametype`);
+    if (!gametype) return;
+    this.checkedWith = gametype;
+    await this.refresh();
+  }
+
+  editTitle(on) {
+    this.editing = on;
+    this.editError = null;
+    return this.refresh();
+  }
+
+  /** Saves what changed in the title form (only the fields that did). If it can't, the form stays, with what was typed. */
+  async saveTitle({ title, description }) {
+    const changes = Object.fromEntries(Object.entries({ title, description }).filter(([, v]) => typeof v === "string"));
+    if (!Object.keys(changes).length) return this.editTitle(false);
+    try {
+      const picture = mapTools.pictureFile(this.app, this.file);
+      await this.app.client().call("mcc_set_strings", { path: this.file, ...changes });
+      mapTools.keepPicture(this.app, picture, this.file);
+    } catch (e) {
+      this.editError = e.message;
+      return this.refresh();
+    }
+    await this.editTitle(false);
+    vscode.window.setStatusBarMessage("Saved the title and description. The old file is in Backups.", 8000);
+    this.app.refreshTrees();
+    await alphabetize.auto(this.app);
+  }
+
+  async openInStudio() {
+    const r = await this.app.client().call("map_open", { map: this.file });
+    vscode.window.setStatusBarMessage("Opening in Halo Map Studio. That can take a minute. When you save there, this page updates.", 15000);
+    return r;
   }
 
   async onMessage(msg) {
@@ -105,7 +175,7 @@ class OverviewPanel {
       decompile: () => vscode.commands.executeCommand("reachWorkshop.decompile", target),
       exportSettings: () => vscode.commands.executeCommand("reachWorkshop.exportSettings", target),
       editSettings: () => vscode.commands.executeCommand("reachWorkshop.editSettings", target),
-      retitle: () => vscode.commands.executeCommand("reachWorkshop.retitle", target),
+      retitle: () => this.editTitle(true),
       forgeCopy: () => vscode.commands.executeCommand("reachWorkshop.makeForgeCopy", target),
       repair: () => vscode.commands.executeCommand("reachWorkshop.repair", target),
       install: () => vscode.commands.executeCommand("reachWorkshop.installToMcc", target),
@@ -114,11 +184,23 @@ class OverviewPanel {
       build: () => msg.file && vscode.commands.executeCommand("reachWorkshop.build", { projectFile: msg.file }),
       buildAndHotReload: () => msg.file && vscode.commands.executeCommand("reachWorkshop.buildAndHotReload", { projectFile: msg.file }),
     };
+    Object.assign(map, { picture: () => this.picture(), checkGametype: () => this.checkGametype(), openInStudio: () => this.openInStudio(), cancelTitle: () => this.editTitle(false), saveTitle: () => this.saveTitle(msg) });
     const fn = map[msg && msg.command];
-    if (fn) await fn();
+    try {
+      if (fn) return await fn();
+    } catch (e) {
+      vscode.window.showErrorMessage(e.message);
+    }
   }
 
-  async refresh() {
+  /** Resolves once the page shows the newest version, also if another refresh started meanwhile. */
+  refresh() {
+    this.turn = (this.turn || 0) + 1;
+    return (this.latest = this.render(this.turn));
+  }
+
+  async render(turn) {
+    if (this.closed) return;
     const nonce = crypto.randomBytes(16).toString("base64");
     this.panel.webview.html = this.page(nonce, `<p class="muted">Reading ${esc(path.basename(this.file))}…</p>`, []);
     let body;
@@ -129,7 +211,9 @@ class OverviewPanel {
       body = `<div class="error"><b>Couldn't read this file.</b><br>${esc(e.message)}</div>`;
       actions = [["refresh", "Refresh"]];
     }
-    this.panel.webview.html = this.page(nonce, body, actions);
+    if (this.closed) return; // while it was reading
+    if (turn !== this.turn) return this.latest;
+    this.panel.webview.html = this.page(nonce, body, actions, true);
   }
 
   async strings() {
@@ -217,22 +301,70 @@ class OverviewPanel {
     } catch (e) {
       readError = e.message;
     }
+    const studio = objectNames.findExe(this.app.config().get("haloMapStudio"), this.app.toolsFolder());
     const by = m && m.author ? ` · made by ${esc(m.author)}${m.editor && m.editor !== m.author ? `, edited by ${esc(m.editor)}` : ""}` : "";
     const body = `
       <header>
-        <h1>${esc(s.title || path.basename(this.file))}</h1>
-        <p class="desc">${esc(s.description)}</p>
+        ${this.editing && !s.protected ? this.titleForm(s) : `<h1>${esc(s.title || path.basename(this.file))}</h1>
+        <p class="desc">${esc(s.description)}</p>`}
         <p class="muted">Map variant${m && m.baseMap ? ` on ${esc(m.baseMap)}` : ""} · ${esc(path.basename(this.file))} · ${Number(s.size || 0).toLocaleString()} bytes${by}
           ${s.protected ? `<span class="tag">Built-in, protected</span>` : ""}</p>
       </header>
       ${this.damageBlock(s)}
       ${readError ? `<div class="warning">Couldn't read the objects in this map: ${esc(readError)}</div>` : ""}
+      ${m && !m.objects.length ? `<div class="note">This map is empty. Add spawn points and objects in Forge, or ask an AI to.${studio ? " Once it has something on it, you can also edit it in Halo Map Studio from here." : ""}</div>` : ""}
+      ${m && m.objects.length && studio ? this.pictureHtml() : ""}
+      ${m ? await this.checkedHtml() : ""}
       ${m ? await this.mapContentsHtml(m) : ""}
       <p class="muted path">${esc(this.file)}</p>`;
     const actions = [];
-    if (!s.protected) actions.push(["retitle", "Change Title…", "primary"]);
-    actions.push("|", ["reveal", "Show in Explorer"], ["refresh", "Refresh"]);
+    if (!s.protected && studio && m && m.objects.length) actions.push(["openInStudio", "Edit in Halo Map Studio", "primary"]);
+    if (m) actions.push(["checkGametype", "Check with a Gametype…"]);
+    if (!s.protected && !this.editing) actions.push(["retitle", "Edit Title and Description"]);
+    if (actions.length) actions.push("|");
+    actions.push( ["reveal", "Show in Explorer"], ["refresh", "Refresh"]);
     return { body, actions };
+  }
+
+  /** Title and description as rows, like Edit Settings has for a gametype. */
+  titleForm(s) {
+    const row = (name, label, max, control) => `<div class="row"><label for="edit-${name}">${label}</label>${control(`id="edit-${name}" name="${name}" data-max="${max}" data-was="${esc(s[name])}" spellcheck="false"`)}<span class="hint"></span></div>`;
+    return `<form id="titleform">
+      ${row("title", "Title", 32, (a) => `<input type="text" ${a} value="${esc(s.title)}">`)}
+      ${row("description", "Description", 127, (a) => `<textarea rows="2" ${a}>${esc(s.description)}</textarea>`)}
+      ${this.editError ? `<div class="error">Not saved. ${esc(this.editError)}</div>` : ""}
+      <div class="formbuttons"><button type="submit" class="primary">Save</button><button type="button" data-command="cancelTitle">Cancel</button></div>
+    </form>`;
+  }
+
+  pictureHtml() {
+    const picture = mapTools.savedPicture(this.app, this.file);
+    if (picture) return `<img class="picture" src="${picture}" alt="The map from above">`;
+    if (this.drawing) return `<div class="picture empty">Drawing the map…</div>`;
+    return `<div class="picture empty"><button data-command="picture">Show Picture</button><span class="muted small">${this.pictureError ? esc(this.pictureError) : "Takes about ten seconds."}</span></div>`;
+  }
+
+  /** What map_check says about the gametype picked with Check with a Gametype…. */
+  async checkedHtml() {
+    if (!this.checkedWith) return "";
+    let r;
+    try {
+      r = await this.app.client().call("map_check", { map: this.file, gametype: this.checkedWith });
+    } catch (e) {
+      return `<div class="warning">Couldn't check it with ${esc(path.basename(this.checkedWith))}: ${esc(e.message)}</div>`;
+    }
+    const code = (l) => `<code>${esc(l)}</code>`;
+    const named = r.gametype_labels.filter((l) => l.label);
+    const lacking = named.filter((l) => !l.objects_on_map).map((l) => code(l.label));
+    const has = named.filter((l) => l.objects_on_map).map((l) => `${code(l.label)} ×${l.objects_on_map}`);
+    const lines = [
+      ...r.problems.map((p) => `<li class="bad">${esc(p[0].toUpperCase() + p.slice(1))}.</li>`),
+      ...(has.length ? [`<li>On the map: ${has.join(", ")}.</li>`] : []),
+      ...(lacking.length ? [`<li>The gametype also looks for ${lacking.join(", ")}, which no object here has. That can be fine: only its script knows.</li>`] : []),
+      ...(named.length ? [] : ["<li>The gametype has no named Forge labels.</li>"]),
+      ...(r.spawn_points ? [`<li>${r.spawn_points} spawn point${r.spawn_points === 1 ? "" : "s"}.</li>`] : []),
+    ];
+    return `<div class="${r.problems.length ? "warning" : "note"}"><b>${esc(r.gametype)}: ${r.problems.length ? `${r.problems.length} problem${r.problems.length === 1 ? "" : "s"}` : "nothing wrong found"}</b><ul class="labelcheck">${lines.join("")}</ul></div>`;
   }
 
   /** The map's budget, labels, object types and objects (read by Sopitive's decoder). */
@@ -315,8 +447,8 @@ class OverviewPanel {
     return lines.length ? `<ul class="labelcheck">${lines.join("")}</ul>` : "";
   }
 
-  page(nonce, body, actions) {
-    const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';`;
+  page(nonce, body, actions, done) {
+    const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}';`;
     const buttons = actions
       .map((a) => (a === "|" ? `<span class="sep"></span>` : `<button data-command="${a[0]}" class="${a[2] || ""}">${esc(a[1])}</button>`))
       .join("");
@@ -364,10 +496,24 @@ class OverviewPanel {
   .tag { border: 1px solid var(--vscode-descriptionForeground); border-radius: 3px; padding: 0 5px; margin-left: 6px; font-size: 0.9em; }
   .warning, .error { border-left: 3px solid var(--vscode-editorWarning-foreground); background: var(--vscode-inputValidation-warningBackground); padding: 8px 12px; margin: 12px 0; }
   .error { border-left-color: var(--vscode-editorError-foreground); background: var(--vscode-inputValidation-errorBackground); }
+  .note { border-left: 3px solid var(--vscode-textLink-foreground); background: var(--vscode-textBlockQuote-background, rgba(128,128,128,.1)); padding: 8px 12px; margin: 12px 0; }
+  .picture { display: block; width: 100%; max-width: 720px; border-radius: 4px; margin: 14px 0; }
+  .picture.empty { display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 14px; border: 1px dashed var(--vscode-panel-border, rgba(128,128,128,.4)); }
+  #titleform { margin: 14px 0 12px; }
+  .row { display: grid; grid-template-columns: minmax(90px, 140px) minmax(180px, 420px) minmax(120px, 1fr); gap: 4px 16px; align-items: center; padding: 5px 6px; border-radius: 3px; }
+  .row:hover { background: var(--vscode-list-hoverBackground); }
+  .row input, .row textarea { width: 100%; box-sizing: border-box; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--vscode-dropdown-border, rgba(128,128,128,.4))); padding: 3px 6px; font-family: inherit; font-size: inherit; line-height: 1.4; border-radius: 2px; }
+  .row textarea { resize: none; field-sizing: content; min-height: calc(3lh + 8px); }
+  .row input:focus, .row textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  .row .hint { color: var(--vscode-descriptionForeground); font-size: .9em; }
+  .row.bad .hint { color: var(--vscode-errorForeground); }
+  .row.bad input, .row.bad textarea { border-color: var(--vscode-inputValidation-errorBorder, #be1100); }
+  .formbuttons { display: flex; gap: 6px; padding: 8px 6px 0; }
+  button:disabled { opacity: .5; cursor: default; }
   ul.projects { padding-left: 18px; } ul.projects li { margin: 4px 0; }
   a { color: var(--vscode-textLink-foreground); }
 </style></head>
-<body>
+<body${done ? " data-done" : ""}>
   <div class="toolbar">${buttons}</div>
   ${body}
   <script nonce="${nonce}">
@@ -389,7 +535,7 @@ class OverviewPanel {
       applyFilter();
     }
     function applyFilter() {
-      const words = filterBox.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const words = filterBox.value.toLowerCase().split(/\\s+/).filter(Boolean);
       let shown = 0;
       for (const r of objectRows) {
         const ok = words.every((w) => (w.includes(":") ? r.dataset.key.includes(w + " ") : r.dataset.key.includes(w)));
@@ -402,6 +548,63 @@ class OverviewPanel {
     if (filterBox) {
       filterBox.addEventListener("input", applyFilter);
       applyFilter();
+    }
+    // The title form. What's typed is kept in the page's state, because the page is rebuilt when the map changes or its tab is hidden.
+    const form = document.getElementById("titleform");
+    if (form) {
+      const fields = [form.elements.title, form.elements.description];
+      const save = form.querySelector("[type=submit]");
+      const changed = (f) => f.value !== f.dataset.was;
+      const update = () => {
+        let ok = true;
+        for (const f of fields) {
+          const n = f.value.length;
+          const bad = changed(f) && (n > f.dataset.max || !f.value.trim());
+          f.parentNode.classList.toggle("bad", bad);
+          f.parentNode.querySelector(".hint").textContent = bad && n <= f.dataset.max ? "It can't be empty." : n + " of " + f.dataset.max + " characters";
+          if (bad) ok = false;
+        }
+        save.disabled = !ok || !fields.some(changed);
+      };
+      const keep = () => {
+        const at = fields.includes(document.activeElement) ? document.activeElement : fields[0];
+        vscode.setState({ draft: { title: fields[0].value, description: fields[1].value, at: at.name, caret: at.selectionStart } });
+      };
+      const draft = (vscode.getState() || {}).draft;
+      if (draft) for (const f of fields) f.value = draft[f.name];
+      const first = form.elements[draft ? draft.at : "title"];
+      first.focus();
+      if (draft) first.setSelectionRange(draft.caret, draft.caret);
+      else first.select();
+      form.addEventListener("input", (e) => {
+        // One line in the game, so a pasted line break becomes a space.
+        const at = e.target.selectionStart;
+        const line = e.target.value.replace(/[\\r\\n]+/g, " ");
+        if (line !== e.target.value) {
+          e.target.value = line;
+          e.target.setSelectionRange(at, at);
+        }
+        update();
+        keep();
+      });
+      form.addEventListener("keydown", (e) => {
+        if (e.isComposing) return;
+        if (e.key === "Escape") vscode.postMessage({ command: "cancelTitle" });
+        if (e.key === "Enter" && e.target.tagName === "TEXTAREA") {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (save.disabled) return;
+        const msg = { command: "saveTitle" };
+        for (const f of fields) if (changed(f)) msg[f.name] = f.value;
+        vscode.postMessage(msg);
+      });
+      update();
+    } else if ("done" in document.body.dataset) {
+      vscode.setState({});
     }
   </script>
 </body></html>`;

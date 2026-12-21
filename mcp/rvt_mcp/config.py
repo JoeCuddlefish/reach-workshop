@@ -69,6 +69,13 @@ def mcc_install():
     return None
 
 
+def editing_kit():
+    """The Halo: Reach Editing Kit's folder, once its files are extracted: REACH_EDITING_KIT, else any Steam library. Or None."""
+    places = [Path(os.environ["REACH_EDITING_KIT"])] if os.environ.get("REACH_EDITING_KIT") else [
+        library / "steamapps" / "common" / "HREK" for library in (STEAM, *_steam_libraries())]
+    return next((p for p in places if (p / "data" / "multiplayer" / "megalo").is_dir()), None)
+
+
 def builtin_folder(kind):
     """kind: 'gametypes' or 'maps'."""
     root = mcc_install()

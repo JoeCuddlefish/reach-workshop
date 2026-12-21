@@ -1,6 +1,6 @@
 # The tools
 
-All 33 tools of the `rvt` MCP server. Each tool's own description has its exact arguments.
+All 35 tools of the `rvt` MCP server. Each tool's own description has its exact arguments.
 
 Every tool that replaces or renames a file backs it up first. MCC's own files are protected.
 
@@ -21,6 +21,7 @@ Every tool that replaces or renames a file backs it up first. MCC's own files ar
 | `rvt_compare` | What differs between two gametypes: bytes, settings and script. |
 | `rvt_make_forge_copy` | A one-time Forge version of a gametype, separate from then on. |
 | `rvt_hot_reload` | Sends a gametype to a running game. The player then picks Hot Reload in the pause menu. |
+| `rvt_bungie_scripts` | Searches and reads Bungie's own scripts, if the Halo: Reach Editing Kit is on this PC. |
 | `rvt_install_gametype` | Copies a gametype into MCC's saved gametypes. |
 
 ## Maps
@@ -35,8 +36,9 @@ The map tools know nothing about any particular gametype. The person asking says
 | `map_info` | What's on a map, and the full details of the objects you ask about. |
 | `map_check` | A map's labels against the ones a gametype uses, plus spawn points. |
 | `map_picture` | A picture of a map, markers included, without starting the game. |
+| `map_open` | Opens a map in Halo Map Studio's window, for a person to edit by hand. Backed up first. |
 
-`map_items`, `map_picture` and adding objects need Halo Map Studio.
+`map_items`, `map_picture`, `map_open` and adding objects need Halo Map Studio.
 
 ## Files, titles and playlists
 

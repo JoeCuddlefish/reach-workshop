@@ -24,6 +24,7 @@ async function waitFor(what, fn, timeout = 30000) {
 }
 
 async function test(name, fn) {
+  if (process.env.REACH_TEST_ONLY && results.length && !new RegExp(process.env.REACH_TEST_ONLY).test(name)) return; // some tests on their own, while writing them
   try {
     await fn();
     results.push(`  ok   ${name}`);
@@ -270,6 +271,65 @@ async function run() {
       vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "reachWorkshop.overviewEditor" && t.label === name)),
     );
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+  });
+
+  await test("Maps: a new empty map, checked with a gametype, and its picture", async () => {
+    const { OverviewPanel } = require("../../lib/overview");
+    const w = vscode.window;
+    const orig = [w.showQuickPick, w.showInputBox];
+    const app = api.app;
+    let r;
+    let asked;
+    try {
+      w.showQuickPick = async (items) => (asked = items)[0];
+      w.showInputBox = async () => "Integration Map";
+      r = await vscode.commands.executeCommand("reachWorkshop.newMap");
+      assert.strictEqual(asked[0].label, "Forge World", asked.map((i) => i.label).join(", "));
+      assert.ok(r.objects === 0 && r.title === "Integration Map" && fs.existsSync(r.path), JSON.stringify(r));
+      const view = OverviewPanel.show(app, r.path, "map");
+      const html = () => view.panel.webview.html;
+      await waitFor("the empty map's page", () => /This map is empty/.test(html()) && !/Show Picture|data-command="openInStudio"/.test(html()));
+      await app.client().call("map_edit", { map: r.path, add: [{ item: "spawning_respawn", x: 0, y: 0 }, { item: "spawning_respawn", x: 3, y: 0 }] });
+      await waitFor("the page to follow a change made elsewhere", () => /2 objects placed/.test(html()) && /Show Picture/.test(html()) && /data-command="openInStudio"/.test(html()));
+      w.showQuickPick = async (items) => (asked = items).find((i) => /koth/i.test(i.file)) || items[0];
+      await view.onMessage({ command: "checkGametype" });
+      assert.ok(/2 spawn points/.test(html()), html().slice(-3000));
+      await view.onMessage({ command: "picture" });
+      assert.ok(/src="data:image\/png;base64,/.test(html()), view.pictureError || "no picture");
+      results.push(`       (checked with one of ${asked.length} gametypes; picture ${Math.round(html().length / 1024)} KB)`);
+      // Title and description, on the page itself.
+      const strings = () => app.client().call("mcc_read_strings", { path: view.file });
+      await vscode.commands.executeCommand("reachWorkshop.retitle", { info: { path: r.path }, kind: "map" });
+      await waitFor("the title form", () => /id="titleform"/.test(html()) && /value="Integration Map"/.test(html()) && !/>Edit Title and Description</.test(html()));
+      if (process.env.REACH_TEST_DUMP) fs.writeFileSync(path.join(process.env.REACH_TEST_DUMP, "title-form.html"), html());
+      await view.onMessage({ command: "saveTitle", title: "x".repeat(33) });
+      assert.ok(/Not saved\. .*32/.test(html()) && /id="titleform"/.test(html()), "a refused title keeps the form open and says why");
+      assert.strictEqual((await strings()).title, "Integration Map");
+      const before = (await strings()).description;
+      await view.onMessage({ command: "saveTitle", title: "Integration <Map> 2" });
+      await waitFor("the new title on the page", () => /<h1>Integration &lt;Map&gt; 2<\/h1>/.test(html()) && !/id="titleform"/.test(html()));
+      const now = await strings();
+      assert.deepStrictEqual([now.title, now.description], ["Integration <Map> 2", before], "only the title changed");
+      r.path = view.file;
+      assert.ok(/src="data:image\/png;base64,/.test(html()) && !/SHA-1/.test(html()), "a new title keeps the picture, and brings no warning");
+      const renamed = path.join(path.dirname(r.path), "Integration Map renamed.mvar");
+      fs.renameSync(r.path, renamed);
+      OverviewPanel.followRenames([{ from_path: r.path, to_path: renamed }]);
+      r.path = renamed;
+      await view.latest;
+      assert.ok(/Integration Map renamed\.mvar/.test(html()) && /src="data:image\/png;base64,/.test(html()), "so does a new file name");
+      await view.onMessage({ command: "retitle" });
+      assert.ok(/id="titleform"/.test(html()) && !/Not saved/.test(html()));
+      await view.onMessage({ command: "cancelTitle" });
+      assert.ok(!/id="titleform"/.test(html()));
+      if (process.env.REACH_TEST_DUMP) fs.writeFileSync(path.join(process.env.REACH_TEST_DUMP, "map-page.html"), html());
+      const late = view.onMessage({ command: "checkGametype" });
+      view.panel.dispose();
+      await late; // closing the page while it's working isn't an error
+    } finally {
+      [w.showQuickPick, w.showInputBox] = orig;
+      if (r) fs.rmSync(r.path, { force: true });
+    }
   });
 
   await test("Open Overview shows a panel for the gametype", async () => {
