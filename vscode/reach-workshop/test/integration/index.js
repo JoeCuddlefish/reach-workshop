@@ -305,13 +305,13 @@ async function run() {
     assert.deepStrictEqual(d.respawn, { lives_per_round: 2 }, "a missing section gets just the changed setting");
     assert.strictEqual(d.script.traits.length, panel.base.script.traits.length, "a missing list is written whole");
     assert.strictEqual(d.script.traits[0].name, "Renamed traits");
-    // Set Me as Author, with a made-up player (the test profile has no Local Files).
+    // Set to me, with a made-up player (the test profile has no Local Files).
     const client = api.app.client();
     const call = client.call.bind(client);
     const me = { is_online_id: true, xuid: "0x0009000000000123", name: "Tester" };
     client.call = async (name, args) => (name === "mcc_author" ? { xuid: me.xuid, gamertag: me.name, metadata: { created_by: me, modified_by: me } } : call(name, args));
     try {
-      await panel.onMessage({ type: "setAuthor" });
+      await panel.onMessage({ type: "setAuthor" }); // both
     } finally {
       delete client.call;
     }

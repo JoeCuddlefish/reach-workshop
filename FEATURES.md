@@ -155,7 +155,8 @@ always in the same order, so diffs show only what changed.
 
 **Edit Settings** (a form for every setting, inside VS Code; on gametypes, projects, settings files, the Overview, and
 the settings file's editor title bar):
-- **Set Me as Author** (first page): your Xbox ID and gamertag as Created By and Modified By, so MCC doesn't say
+- **Created by** and **Modified by** (first page) show who and when without opening them; **Set to me** puts your Xbox ID
+  and gamertag in either, so MCC doesn't say
   343 Industries. Read from your Local Files folder and the files you saved in MCC.
 - Built from RVT's own settings description, so it covers everything RVT can edit: title and description, General,
   Respawn, Social, Map and Game (base traits, powerups), Teams (colors, per-language names), Loadouts, Title Update,

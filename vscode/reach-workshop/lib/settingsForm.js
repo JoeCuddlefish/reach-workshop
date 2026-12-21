@@ -156,6 +156,7 @@ class SettingsPanel {
       names: names(),
       icons: this.iconUris(),
       readOnly: this.readOnly,
+      me: this.me || null,
       pending: this.mode === "gametype" && Object.keys(this.target).length > 0,
       error: this.parseError || this.baseError || null,
     };
@@ -216,6 +217,14 @@ class SettingsPanel {
   async load() {
     const client = this.app.client();
     this.baseError = null;
+    if (this.me === undefined) {
+      try {
+        const me = await client.call("mcc_author", {});
+        this.me = { xuid: me.xuid, gamertag: me.gamertag };
+      } catch {
+        this.me = null; // no Local Files folder: no Set to me
+      }
+    }
     if (this.mode === "file") {
       const doc = await vscode.workspace.openTextDocument(this.file);
       this.fromText(doc.getText());
@@ -284,7 +293,7 @@ class SettingsPanel {
           await this.exportSettings();
           break;
         case "setAuthor":
-          await this.setAuthor();
+          await this.setAuthor(m.who);
           break;
         case "open":
           if (m.file) await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(m.file));
@@ -319,10 +328,10 @@ class SettingsPanel {
     return w;
   }
 
-  /** Created by and modified by: the user, by Xbox ID and gamertag. */
-  async setAuthor() {
+  /** Created by or modified by (both, without `which`): the user, by Xbox ID and gamertag. */
+  async setAuthor(which) {
     const me = await this.app.client().call("mcc_author", {});
-    for (const who of ["created_by", "modified_by"]) for (const [k, v] of Object.entries(me.metadata[who])) await this.set(["metadata", who, k], v);
+    for (const who of which ? [which] : ["created_by", "modified_by"]) for (const [k, v] of Object.entries(me.metadata[who])) await this.set(["metadata", who, k], v);
     await this.post(this.view());
     const name = me.gamertag || me.xuid;
     await this.post({ type: "saved", message: this.mode === "file" ? `${name} is the author now. The next build puts it in the gametype.` : `${name} is the author now. Save to Gametype to keep it.` });

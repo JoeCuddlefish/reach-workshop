@@ -63,7 +63,7 @@ Anyone else's gametype is left alone. For one made earlier, or by another tool:
 1. `mcc_author` gives the user's XUID (from the name of their `LocalFiles\<XUID>` folder) and their gamertag (from files they saved
    in MCC), as `created_by` and `modified_by`.
 2. Put its `metadata` in the project's `.reach-settings.json`, or pass it to `rvt_set_settings`. Keep `is_online_id` true.
-3. Build. MCC shows the new author in the gametype's Summary. In VS Code, **Set Me as Author** in Edit Settings does steps 1 and 2.
+3. Build. MCC shows the new author in the gametype's Summary. In VS Code, **Set to me** on Created by and Modified by in Edit Settings does steps 1 and 2.
 
 Only ever use the user's own XUID. Never copy one from a downloaded file: MCC would show that person as the author. The "UNTRUSTED
 FILE" warning stays: it's about signing, not the author. Map variants (`.mvar`) probably work the same way, but that hasn't been tested.

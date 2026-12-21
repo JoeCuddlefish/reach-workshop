@@ -632,6 +632,25 @@
   // --- structure ----------------------------------------------------------------------------
 
   let openAll = false; // the self-check opens everything
+  /** "Created by   SomeGamertag · 4/20/2022   [Set to me]": who it is without opening it, and a way to make it the user. */
+  function authorSummary(segs, label, value) {
+    const v = isObj(value) ? value : {};
+    const hex = (x) => String(x || "0").toLowerCase().replace(/^0x/, "").replace(/^0+/, "");
+    const mine = S.me && hex(v.xuid) && hex(v.xuid) === hex(S.me.xuid);
+    const t = typeof v.timestamp === "number" ? new Date(v.timestamp * 1000) : v.timestamp ? new Date(v.timestamp) : null;
+    const who = mine ? "you" : hex(v.xuid) ? v.name || "someone" : "no Xbox ID, so MCC shows 343 Industries";
+    const box = el("span", { class: "summary" }, el("span", {}, label), el("span", { class: "muted small", text: [who, t && !isNaN(t) ? t.toLocaleDateString() : ""].filter(Boolean).join(" · ") }));
+    if (S.me && !mine && !S.readOnly) {
+      const b = el("button", { type: "button", class: "inline", text: "Set to me", title: `Your Xbox ID${S.me.gamertag ? " and gamertag (" + S.me.gamertag + ")" : ""}` });
+      b.addEventListener("click", (e) => {
+        e.preventDefault(); // not open or close the group
+        send({ type: "setAuthor", who: segs[segs.length - 1] });
+      });
+      box.append(b);
+    }
+    return box;
+  }
+
   function details(id, summary, body, defaultOpen) {
     const open = openAll || (ui.open[id] !== undefined ? ui.open[id] : !!defaultOpen);
     const d = el("details", { class: "group", open }, el("summary", {}, summary));
@@ -691,6 +710,7 @@
     node = norm(node);
     if (node.type === "object") {
       const label = humanize(segs[segs.length - 1]);
+      if (/^metadata\/(created|modified)_by$/.test(key(segs))) return details(key(segs), authorSummary(segs, label, value), () => fields(segs, node, value, depth + 1), false);
       if (isSectioned(node)) return details(key(segs), el("span", {}, label), () => sections(segs, node, value, depth), false);
       // Small groups of plain settings start open.
       const kids = Object.values(node.properties || {});
@@ -993,11 +1013,6 @@
       if (page.id === "option_visibility" && S.names) body.append(visibilityPage());
       else if (node.type === "array") body.append(listBlock(page.segs, node, value, 0));
       else body.append(fields(page.segs, node, value, 0));
-      if (page.id === "metadata" && !S.readOnly) {
-        const me = el("button", { type: "button", text: "Set Me as Author" });
-        me.addEventListener("click", () => send({ type: "setAuthor" }));
-        body.append(el("div", { class: "author-row" }, me, el("span", { class: "muted small", text: "MCC finds the author by Xbox ID. Without yours, it shows 343 Industries." })));
-      }
     }
     markRows();
     main.scrollTop = ui.scroll[ui.page] !== undefined && !ui.filter ? ui.scroll[ui.page] : scroll;

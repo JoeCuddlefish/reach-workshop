@@ -29,7 +29,8 @@ h3 { font-size: 1.05em; font-weight: 600; margin: 18px 0 4px; }
 
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 5px 12px; border-radius: 2px; cursor: pointer; font-family: inherit; font-size: inherit; }
 button:hover { background: var(--vscode-button-secondaryHoverBackground); }
-.author-row { display: flex; align-items: center; gap: 10px; margin: 16px 0 4px; }
+button.inline { margin-left: auto; padding: 1px 10px; font-size: 0.9em; font-weight: normal; background: transparent; color: var(--vscode-textLink-foreground); border: 1px solid var(--vscode-textLink-foreground); border-radius: 3px; }
+button.inline:hover { background: var(--vscode-toolbar-hoverBackground, rgba(128,128,128,.15)); }
 button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 button.primary:hover { background: var(--vscode-button-hoverBackground); }
 button:disabled { opacity: .5; cursor: default; }
