@@ -70,6 +70,18 @@ FILE" warning stays: it's about signing, not the author. Map variants (`.mvar`) 
 
 `rvt_hot_reload` writes a file. The user then picks Hot Reload in MCC's pause menu.
 
+## Playlists: MCC must be closed
+
+MCC keeps its Custom Games Browser playlist in memory and saves it over `PlaylistVariants.json` while it's open. A playlist written
+then is gone within minutes, and restarting MCC doesn't bring it back. (Seen 2026-12-20: the old playlist, with its old entry ID, was back
+in the file less than two minutes after a write.)
+
+- `mcc_set_playlist`, `mcc_fix_playlist`, renames and restores handle this: with MCC open the change waits, and goes in by itself once MCC
+  is closed. No script of your own is needed, and the chat can end.
+- When a result says `waiting`, tell the user: close MCC completely, wait about 5 seconds, open it again.
+- To switch between a few maps or gametypes without closing MCC, the user can pick the entry on MCC's Create Match screen and use Edit.
+- Never write `PlaylistVariants.json` yourself.
+
 ## How map files work
 
 For changing `mapfile.py`. Each of these was checked against about 100 real maps.

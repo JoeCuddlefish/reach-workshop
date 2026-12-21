@@ -25,7 +25,7 @@ The extension is a client of the same server an AI uses, so both get the same re
 | `mapfile.py` | Reads and writes map files, bit by bit |
 | `map_edit.py` | The map tools' rules: finding, changing and checking objects |
 | `mapstudio.py` | Runs Halo Map Studio for names, ground height and pictures |
-| `mcc_strings.py`, `playlists.py`, `backups.py` | Titles and repairs, playlists, backups |
+| `mcc_strings.py`, `playlists.py`, `mccopen.py`, `backups.py` | Titles and repairs, playlists, backups |
 
 ## Gametypes
 
@@ -78,6 +78,7 @@ They work on copies in a temp folder, and need MCC and what setup downloads. The
 |---|---|
 | `python tools\tests\test_maps.py` | Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, and each map tool works |
 | `python tools\tests\test_setup.py` | Updating with `setup.cmd`: what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
+| `python tools\tests\test_playlists.py` | Playlist changes wait while MCC is open, and go in when it closes |
 | `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |
 | `node vscode\reach-workshop\test\unit.js` | The extension's own parts, against the real server |
 | `node vscode\reach-workshop\test\run-integration.js` | The extension inside a separate, throwaway VS Code |

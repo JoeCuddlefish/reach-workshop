@@ -914,14 +914,17 @@ def _follow_renames(result, renames):
     except Exception as e:  # the renames happened; say what couldn't follow them
         result["playlist_warning"] = f"MCC's playlist couldn't be updated for the new names: {e}"
         return
-    if changed:
-        result["playlist_updated"] = changed
+    if changed["files"]:
+        result["playlist_updated"] = changed["files"]
+        if changed["waiting"]:
+            result["playlist_waiting"] = playlists.WAITING_NOTE
 
 
 @server.tool("mcc_read_playlist",
              "MCC's Custom Games Browser playlist (PlaylistVariants.json in Local Files), as MCC has it now: each entry's "
              "name and gametype, with its maps and how many times each is listed (more often = picked more often). Files "
-             "are matched by ID; an entry whose gametype or map was renamed or deleted is marked missing.",
+             "are matched by ID; an entry whose gametype or map was renamed or deleted is marked missing. `waiting` is a "
+             "changed playlist that goes in once MCC is closed.",
              {"type": "object", "properties": {}})
 def mcc_read_playlist():
     return playlists.read()
@@ -945,8 +948,9 @@ def _playlist_mode(path):
 @server.tool("mcc_set_playlist",
              "Replace MCC's Custom Games Browser playlist. `entries`: [{name, gametype: path, maps: [path or {path, "
              "count}]}], in order; gametypes and maps must be in Built-in or Saved (My Files). A map with count 2 is picked "
-             "twice as often. Backs up the old playlist first (mcc_restore_backup undoes). MCC reads the file when it "
-             "starts, so restart MCC to see the change.",
+             "twice as often. Backs up the old playlist first (mcc_restore_backup undoes). MCC saves its own copy over the file "
+             "while it's open, so then the change waits (`waiting` in the result) and goes in by itself once MCC is closed: "
+             "tell the user to close MCC completely, wait about 5 seconds, and open it again. Pass only `cancel_waiting` to drop a waiting one.",
              {"type": "object", "properties": {
                  "entries": {"type": "array", "items": {"type": "object", "properties": {
                      "name": {"type": "string"},
@@ -956,8 +960,15 @@ def _playlist_mode(path):
                          {"type": "object", "properties": {"path": {"type": "string"}, "count": {"type": "integer", "minimum": 1, "maximum": 99}}, "required": ["path"]},
                      ]}},
                  }, "required": ["gametype", "maps"]}},
-             }, "required": ["entries"]})
-def mcc_set_playlist(entries):
+                 "cancel_waiting": {"type": "boolean", "default": False},
+             }})
+def mcc_set_playlist(entries=None, cancel_waiting=False):
+    if cancel_waiting:
+        if entries is not None:
+            raise ToolError("Pass entries or cancel_waiting, not both.")
+        return {"cancelled": playlists.cancel()}
+    if entries is None:
+        raise ToolError("Pass entries: the playlist MCC should have.")
     resolved = []
     for e in entries:
         e = dict(e)
@@ -1325,6 +1336,8 @@ def mcc_restore_backup(backup_id, output=None):
         result = backups.restore(backup_id, output)
     except FileNotFoundError as e:
         raise ToolError(str(e))
+    if playlists.restored(result["restored"]):
+        result["playlist_waiting"] = playlists.WAITING_NOTE
     undone = result.get("renames_undone") or []
     if undone:
         _follow_renames(result, playlists.net_renames([(r["to"], r["from"]) for r in undone]))  # in the order undone

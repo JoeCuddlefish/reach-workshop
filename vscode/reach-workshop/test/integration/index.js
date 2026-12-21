@@ -867,6 +867,28 @@ async function run() {
     ed.panel.dispose();
   });
 
+  await test("Playlists: with MCC open, a playlist waits for it to close; it can be cancelled", async () => {
+    const mcc = process.env.REACH_TEST_MCC_OPEN; // MCC counts as open while this file exists
+    const file = path.join(ws, "Test Playlist.reach-playlist.json");
+    const view = api.app.playlistsView;
+    const labels = async () => (await view.getChildren()).map((i) => String(i.label));
+    const client = api.app.client();
+    try {
+      fs.writeFileSync(mcc, "");
+      assert.ok((await vscode.commands.executeCommand("reachWorkshop.sendPlaylist", { playlistFile: file })).waiting, "didn't wait");
+      assert.deepStrictEqual(await labels(), ["In MCC now", "Waiting for MCC to close", "My Playlists"]);
+      assert.strictEqual((await client.call("mcc_read_playlist", {})).entries[0].maps[0].count, 3, "changed while MCC was open");
+      await vscode.commands.executeCommand("reachWorkshop.cancelWaitingPlaylist");
+      assert.deepStrictEqual(await labels(), ["In MCC now", "My Playlists"]);
+      await vscode.commands.executeCommand("reachWorkshop.sendPlaylist", { playlistFile: file });
+      await labels();
+      fs.unlinkSync(mcc);
+      await waitFor("the view to see the playlist go in", () => view.current && !view.current.waiting && view.current.entries[0].maps[0].count === 2, 30000);
+    } finally {
+      fs.rmSync(mcc, { force: true });
+    }
+  });
+
   const out = results.join("\n");
   fs.writeFileSync(cfg.results, out + "\n", "utf8");
   if (results.some((r) => r.includes("FAIL"))) throw new Error(out);

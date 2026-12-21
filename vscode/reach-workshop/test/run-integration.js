@@ -61,7 +61,7 @@ const args = [
   "--disable-gpu",
 ];
 // Backups go to the test folder, not the real Backups list.
-const env = Object.assign({}, process.env, { USERPROFILE: dirs.profile, REACH_TEST_CONFIG: configFile, RVT_MCP_BACKUP_DIR: path.join(root, "backups"), MCC_INSTALL: fakeInstall });
+const env = Object.assign({}, process.env, { USERPROFILE: dirs.profile, REACH_TEST_CONFIG: configFile, RVT_MCP_BACKUP_DIR: path.join(root, "backups"), MCC_INSTALL: fakeInstall, REACH_TEST_MCC_OPEN: path.join(root, "mcc is open") });
 delete env.ELECTRON_RUN_AS_NODE;
 console.log(`VS Code test instance in ${root}`);
 const proc = cp.spawn(CODE, args, { env, stdio: "inherit" });

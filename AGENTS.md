@@ -37,7 +37,7 @@ tells you which tool does what and where to look things up. Read it before your 
 | Know what's on a map, or why a gametype doesn't work on it | `map_info`, `map_check` | |
 | Find, retitle or rename files | `mcc_list_files`, `mcc_set_strings`, `mcc_rename_file`, `mcc_alphabetize` | |
 | Fix a map or gametype MCC no longer shows | `mcc_repair_file` | |
-| Set up a Custom Games playlist | `mcc_read_playlist`, `mcc_set_playlist`, `mcc_fix_playlist` | |
+| Set up a Custom Games playlist | `mcc_read_playlist`, `mcc_set_playlist`, `mcc_fix_playlist`; with MCC open, changes wait until it closes | [docs/ai-notes.md](docs/ai-notes.md) |
 | Undo something | `mcc_list_backups`, `mcc_restore_backup` | |
 
 Every tool, one line each: [docs/tools.md](docs/tools.md). The exact arguments are in each tool's own description.

@@ -11,14 +11,23 @@ named by ID: the MD5 of the file's path inside MCC (e.g. "haloreach\\game_varian
 "HaloReach\\GameType\\Slayer.bin" for Saved), read as a little-endian GUID, as Sopitive's UniversalGametypeEditor
 works it out. A file whose name is itself a GUID goes by that GUID. So renaming a file changes its ID, and the
 playlist then points at nothing: retarget() follows renames. Mode is RVT's game mode number (3 matchmaking, 4 Forge).
+
+MCC keeps the playlist in memory and saves it over the file, so a change made while it's open is lost. While it's open,
+changes go into a waiting file instead (one per PC, shared by every AI app and VS Code), and a small background process
+puts them in place once MCC has closed.
 """
 import hashlib
 import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
+import time
 import uuid
 from pathlib import Path
 
-from . import backups, config, mcc_strings
+from . import backups, config, mcc_strings, mccopen
 
 FILE_NAME = "PlaylistVariants.json"
 GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -197,11 +206,25 @@ def renamed_files(ids):
 
 
 def read():
-    """The playlist MCC uses now, with files resolved. A missing file that one of our renames moved says where to."""
+    """The playlist MCC uses now, with files resolved. A missing file that one of our renames moved says where to.
+    `waiting` is the playlist that goes in when MCC closes, if there is one."""
+    settle()
     f = playlist_file()
     if not f or not f.is_file():
-        return {"file": str(f) if f else None, "exists": False, "entries": []}
-    parsed = parse(f.read_text(encoding="utf-8-sig"))
+        out = {"file": str(f) if f else None, "exists": False, "entries": []}
+    else:
+        out = _resolved(f, f.read_text(encoding="utf-8-sig"))
+    out["waiting_file"] = str(_waiting_file())
+    w = _load_waiting()
+    if w and f:
+        text = _after_waiting(w, f)
+        if text is not None:
+            out["waiting"] = {**_resolved(f, text), "note": WAITING_NOTE}
+    return out
+
+
+def _resolved(f, text):
+    parsed = parse(text)
     entries = describe(parsed)
     refs = [r for e in entries for r in [e["gametype"], *e["maps"]] if r.get("missing")]
     out = {"file": str(f), "exists": True, "entries": entries}
@@ -219,10 +242,13 @@ def read():
 
 def fix():
     """Points the playlist at the new names of files it lost to renames. Returns {fixed: [(from, to)], files}."""
+    settle()
     f = playlist_file()
-    if not f or not f.is_file():
+    w = _load_waiting()
+    text = _after_waiting(w, f) if f and w else f.read_text(encoding="utf-8-sig") if f and f.is_file() else None
+    if text is None:
         return {"fixed": [], "files": []}
-    parsed = parse(f.read_text(encoding="utf-8-sig"))
+    parsed = parse(text)
     idx = index()
     ids = {i for e in parsed["entries"] for i in [e["gametype_id"], *e["map_ids"]] if i not in idx}
     moved = renamed_files(ids)
@@ -232,12 +258,13 @@ def fix():
     for old_id, new_path in moved.items():
         pairs.append((old_id, file_id(new_path), new_path))
     changed = _replace_ids({a: b for a, b, _ in pairs})
-    return {"fixed": [{"id": a, "now": p} for a, _, p in pairs], "files": changed}
+    return {"fixed": [{"id": a, "now": p} for a, _, p in pairs], **changed}
 
 
 def write(entries, mode_of=None):
     """Makes MCC's playlist these entries: [{name, gametype: path, maps: [path | {path, count}], mode?}]. Backs up the
-    old file(s) first and writes every profile's file. mode_of(path) gives a gametype's mode (3 or 4) when not given."""
+    old file(s) first and writes every profile's file, once MCC is closed. mode_of(path) gives a gametype's mode (3 or 4)
+    when not given."""
     if not isinstance(entries, list):
         raise ValueError("entries must be a list.")
     built = []
@@ -266,11 +293,136 @@ def write(entries, mode_of=None):
     if not folders:
         raise ValueError("MCC's LocalFiles folder wasn't found on this PC.")
     files = [d / FILE_NAME for d in folders]
-    backup = backups.backup_files("playlist", [f for f in files if f.is_file()]) if any(f.is_file() for f in files) else None
     text = serialize(built)
-    for f in files:
-        f.write_text(text, encoding="utf-8")
-    return {"files": [str(f) for f in files], "entries": len(built), "backup": backup}
+    if mccopen.is_open():
+        _wait({"texts": {str(f): text for f in files}, "changes": {}})
+        return {"files": [str(f) for f in files], "entries": len(built), "backup": None, "waiting": True, "note": WAITING_NOTE}
+    cancel()  # this one replaces whatever was waiting
+    backup = _put({f: text for f in files})
+    return {"files": [str(f) for f in files], "entries": len(built), "backup": backup, "waiting": False}
+
+
+def _put(texts):
+    """Writes {file: text}, backing up the old files first. Returns the backup's ID, or None if there were none."""
+    old = [f for f in texts if Path(f).is_file()]
+    backup = backups.backup_files("playlist", old) if old else None
+    for f, text in texts.items():
+        Path(f).write_text(text, encoding="utf-8")
+    return backup
+
+
+# --- waiting for MCC to close ---------------------------------------------------------------------
+#
+# The waiting file: {"texts": {playlist file: its new contents}, "changes": {old ID: new ID}}. Renames only record their
+# ID changes, so a playlist the user edits in MCC meanwhile keeps those edits.
+
+WAITING_NOTE = ("MCC is open, and it would save its own playlist over this one. It's waiting: it goes in by itself once MCC is "
+                "closed. The user should close MCC completely, wait about 5 seconds, and open it again. Restarting is only "
+                "enough if MCC fully closes first. Until then MCC shows its old playlist.")
+
+
+def _waiting_file():
+    return config.MCC_LOCALLOW.parent / "Reach Workshop" / "playlist-waiting.json"
+
+
+def _load_waiting(path=None):
+    try:
+        w = json.loads((path or _waiting_file()).read_text(encoding="utf-8"))
+        return {"texts": dict(w["texts"]), "changes": dict(w["changes"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _wait(w):
+    """Keeps `w` until MCC closes (nothing in it: nothing left to wait for), and starts the process that watches for it."""
+    f = _waiting_file()
+    if not w["texts"] and not w["changes"]:
+        f.unlink(missing_ok=True)
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(w), encoding="utf-8")
+    os.replace(tmp, f)
+    _start_watcher()
+
+
+def cancel():
+    """Forgets the waiting playlist. Returns whether there was one."""
+    try:
+        _waiting_file().unlink()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _after_waiting(w, f):
+    """What playlist file `f` will hold once `w` is in place; None if it stays as it is."""
+    text = w["texts"].get(str(f))
+    if text is not None:
+        return text
+    if not w["changes"] or not Path(f).is_file():
+        return None
+    return _swapped(Path(f).read_text(encoding="utf-8-sig"), w["changes"])
+
+
+def settle():
+    """Puts the waiting playlist in place if MCC is closed; if it's open, makes sure something is watching for that."""
+    if not _waiting_file().is_file():
+        return False
+    if mccopen.is_open():
+        _start_watcher()
+        return False
+    mine = _waiting_file().with_name(f"playlist-applying.{os.getpid()}.json")
+    try:
+        os.replace(_waiting_file(), mine)  # only one process gets it
+    except FileNotFoundError:
+        return False
+    w = _load_waiting(mine)
+    try:
+        if w:
+            files = {*w["texts"], *(str(d / FILE_NAME) for d in profile_folders())}
+            texts = {f: t for f in sorted(files) if (t := _after_waiting(w, Path(f))) is not None}
+            if texts:
+                _put(texts)
+    except (OSError, ValueError):
+        if not _waiting_file().exists():
+            os.replace(mine, _waiting_file())  # try again later
+        raise
+    mine.unlink(missing_ok=True)
+    return True
+
+
+def _start_watcher():
+    """Starts `python -m rvt_mcp.playlists`, which outlives this server: the AI app may be closed before MCC is."""
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    flags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
+    kw = dict(env=env, cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    cmd = [sys.executable, "-m", "rvt_mcp.playlists"]
+    try:
+        subprocess.Popen(cmd, creationflags=flags | 0x01000000, **kw)  # CREATE_BREAKAWAY_FROM_JOB
+    except OSError:  # the app doesn't let its programs leave its job
+        subprocess.Popen(cmd, creationflags=flags, **kw)
+
+
+def watch(every=1.0, settled=2.0):
+    """Waits for MCC to close, then puts the waiting playlist in place. Only one runs at a time."""
+    import msvcrt
+    _waiting_file().parent.mkdir(parents=True, exist_ok=True)
+    with open(_waiting_file().with_name("playlist-watcher.lock"), "a+") as lock:
+        try:
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return  # one is already watching
+        failures = 0
+        while _waiting_file().is_file() and failures < 30:
+            if not mccopen.is_open():
+                time.sleep(settled)
+                try:
+                    settle()
+                except (OSError, ValueError):
+                    failures += 1
+            time.sleep(every)
 
 
 def net_renames(steps):
@@ -285,7 +437,7 @@ def net_renames(steps):
 
 def retarget(renames):
     """After files were renamed ([(from_path, to_path)], all at once: swaps are fine), points MCC's playlist at the
-    new names. Returns the playlist files changed (backed up first), or []."""
+    new names. Returns {files: the playlist files changed (backed up first), waiting: True if that waits for MCC to close}."""
     changes = {}
     for a, b in renames:
         wa, wb = where(a), where(b)
@@ -295,27 +447,78 @@ def retarget(renames):
 
 
 def _replace_ids(changes):
-    """Swaps IDs in every profile's playlist ({old: new}, all at once). Returns the files changed (backed up first)."""
+    """Swaps IDs in every profile's playlist ({old: new}, all at once). Returns {files changed (backed up first), waiting}."""
     if not changes:
-        return []
-    changed = []
+        return {"files": [], "waiting": False}
+    settle()
+    if mccopen.is_open():
+        return _replace_ids_later(changes)
+    texts = {}
     for d in profile_folders():
         f = d / FILE_NAME
         if not f.is_file():
             continue
         try:
-            parsed = parse(f.read_text(encoding="utf-8-sig"))
+            text = _swapped(f.read_text(encoding="utf-8-sig"), changes)
         except (ValueError, OSError):
             continue
-        hit = False
-        for e in parsed["entries"]:
-            if e["gametype_id"] in changes:
-                e["gametype_id"], hit = changes[e["gametype_id"]], True
-            new = [changes.get(i, i) for i in e["map_ids"]]
-            if new != e["map_ids"]:
-                e["map_ids"], hit = new, True
-        if hit:
-            backups.backup_files("playlist", [f])
-            f.write_text(serialize(parsed["entries"], parsed["version"]), encoding="utf-8")
-            changed.append(str(f))
-    return changed
+        if text is not None:
+            texts[f] = text
+    if texts:
+        _put(texts)
+    return {"files": [str(f) for f in texts], "waiting": False}
+
+
+def _swapped(text, changes):
+    """A playlist's text with its IDs swapped, or None if it has none of them."""
+    parsed = parse(text)
+    hit = False
+    for e in parsed["entries"]:
+        if e["gametype_id"] in changes:
+            e["gametype_id"], hit = changes[e["gametype_id"]], True
+        new = [changes.get(i, i) for i in e["map_ids"]]
+        if new != e["map_ids"]:
+            e["map_ids"], hit = new, True
+    return serialize(parsed["entries"], parsed["version"]) if hit else None
+
+
+def _replace_ids_later(changes):
+    w = _load_waiting() or {"texts": {}, "changes": {}}
+    hit = []
+    for f in sorted({*w["texts"], *(str(d / FILE_NAME) for d in profile_folders())}):
+        try:
+            text = _after_waiting(w, Path(f))
+            if text is None:
+                text = Path(f).read_text(encoding="utf-8-sig")
+            swapped = _swapped(text, changes)
+        except (ValueError, OSError):
+            continue
+        if swapped is not None:
+            hit.append(f)
+            if f in w["texts"]:
+                w["texts"][f] = swapped
+    if not hit:
+        return {"files": [], "waiting": False}
+    both = {a: changes.get(b, b) for a, b in w["changes"].items()}  # the earlier changes, then these
+    both.update({a: b for a, b in changes.items() if a not in w["changes"]})
+    w["changes"] = {a: b for a, b in both.items() if a != b}
+    _wait(w)
+    return {"files": hit, "waiting": _waiting_file().is_file()}
+
+
+def restored(paths):
+    """After a backup was put back while MCC is open: its playlist files wait too. Returns whether any do."""
+    texts = {str(p): Path(p).read_text(encoding="utf-8-sig") for p in paths if Path(p).name == FILE_NAME}
+    if not texts:
+        return False
+    if not mccopen.is_open():
+        cancel()
+        return False
+    w = _load_waiting() or {"texts": {}, "changes": {}}
+    w["texts"].update(texts)
+    _wait(w)
+    return True
+
+
+if __name__ == "__main__":
+    watch()

@@ -266,7 +266,7 @@
     let buttons;
     if (S.mcc) {
       title = el("div", { class: "title", text: "In MCC now" });
-      note = "The playlist MCC's Custom Games Browser uses. Each entry is a gametype and the maps it's played on; a map listed ×2 comes up twice as often. Changes wait for Save to MCC, which backs up the old one. If MCC is running, restart it to see the change.";
+      note = "The playlist MCC's Custom Games Browser uses. Each entry is a gametype and the maps it's played on; a map listed ×2 comes up twice as often. Changes wait for Save to MCC, which backs up the old one. If MCC is open, they go in once it closes.";
       buttons = [
         el("button", { type: "button", class: "primary", text: "Save to MCC", disabled: !ready || !S.dirty, title: !S.dirty ? "No changes yet" : why || "Write it to MCC's PlaylistVariants.json", onclick: () => send({ type: "send" }) }),
         el("button", { type: "button", text: "Discard Changes", disabled: !S.dirty, onclick: () => send({ type: "reload" }) }),
@@ -281,7 +281,7 @@
         S.data.name = title.value.trim() || S.data.name;
         changed();
       });
-      note = "Each entry is a gametype and the maps it's played on; a map listed ×2 comes up twice as often. Changes save to the file as you go. Make Current puts this playlist into MCC's Custom Games Browser (the old one is backed up).";
+      note = "Each entry is a gametype and the maps it's played on; a map listed ×2 comes up twice as often. Changes save to the file as you go. Make Current puts this playlist into MCC's Custom Games Browser (the old one is backed up). If MCC is open, it goes in once MCC closes.";
       buttons = [
         el("button", { type: "button", class: "primary", text: "Make Current in MCC", disabled: !ready, title: why || "Write it to MCC's PlaylistVariants.json", onclick: () => send({ type: "send" }) }),
         el("span", { class: "sep" }),

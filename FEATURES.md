@@ -2,7 +2,7 @@
 
 Everything the Reach tools do, grouped by tool. For how to start, see the [README](README.md).
 
-Last updated: 2026-12-19 (map tools for AI, map contents in the Overview, Playlists view, Forge copies, sound cues).
+Last updated: 2026-12-20 (playlist changes wait for MCC to close, version in the sidebar).
 
 | Tool | Where to get it |
 |---|---|
@@ -76,7 +76,7 @@ One place to see, edit, build and hot reload gametypes and maps, by hand or with
 - **Playlists**: MCC's Custom Games Browser playlist (**In MCC now**: each entry's gametype and maps, read from
   `PlaylistVariants.json` in Local Files, files MCC can't find flagged) and **My Playlists** (`*.reach-playlist.json`
   files in the workspace). + makes one (empty, or **Save as My Playlist…** from MCC's current one); click one to edit it;
-  **Make Current in MCC** writes it to MCC's file (old one backed up; restart MCC if it's running). Click **In MCC now**
+  **Make Current in MCC** writes it to MCC's file (old one backed up). Click **In MCC now**
   (or its pencil) to edit MCC's playlist itself: changes wait for **Save to MCC**, and files Reach Workshop renamed
   open already pointing at their new names.
   - Playlist editor: entries in order (rename, move, remove), each a gametype and its maps from Built-in and Saved, with a
@@ -85,6 +85,9 @@ One place to see, edit, build and hot reload gametypes and maps, by hand or with
     the entry's gametype allows (its map permissions, e.g. Invasion: Boneyard), with a way to show the rest; a map the
     gametype doesn't allow is flagged. Saves as you go; problems (missing file, no maps)
     shown on the entry, and Make Current waits until there are none.
+  - MCC saves its own copy of the playlist over the file while it's open. So with MCC open, a change (also from AI chats, renames and
+    restored backups) shows as **Waiting for MCC to close**, with a Cancel button, and goes in by itself once MCC has closed, even if
+    VS Code or the chat is closed by then.
   - MCC names files in its playlist by an ID made from the file name, so a renamed file drops out. Renames by Reach
     Workshop (Alphabetize, rename, their Undo) now update MCC's playlist and your playlists. Files lost to earlier
     renames show what they were renamed to, and **Fix Renamed Files** points the playlist at them.
@@ -269,7 +272,7 @@ Python standard library only; stdio JSON-RPC. Every tool that changes or renames
 
 - Reach Workshop doesn't use the map tools yet: it shows a map's contents, but can't change them.
 - Firefight gametypes: settings can't be exported or imported as JSON yet.
-- Playlists: not yet known whether MCC picks up a changed playlist without a restart, or what the file's `Tag` field does.
+- Playlists: not yet known what the file's `Tag` field does, or what exactly makes MCC save its playlist.
 - The Xbox app's version of MCC hasn't been tested.
 - The extension isn't in the VS Code Marketplace yet.
 - Not possible offline: uploading to File Share. That happens in-game, online, with Easy Anti-Cheat on.

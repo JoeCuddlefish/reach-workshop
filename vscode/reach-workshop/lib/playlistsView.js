@@ -86,6 +86,37 @@ class PlaylistsProvider {
   refresh() {
     this._emitter.fire(undefined);
   }
+
+  /** Follows MCC's playlist and the one waiting for MCC to close: MCC, an AI app or the background process may change them. */
+  follow(current) {
+    const files = [current.file, current.waiting_file].filter(Boolean);
+    if (this.followed && this.followed.join() === files.join()) return;
+    this.unfollow();
+    this.followed = files;
+    this._changed = () => {
+      clearTimeout(this._t);
+      this._t = setTimeout(() => this.changed().catch((e) => this.app.log.warn(`Playlists: ${e.message}`)), 300);
+    };
+    for (const f of files) fs.watchFile(f, { interval: 1500, persistent: false }, this._changed);
+  }
+  unfollow() {
+    clearTimeout(this._t);
+    for (const f of this.followed || []) fs.unwatchFile(f, this._changed);
+    this.followed = null;
+  }
+  async changed() {
+    const before = this.current;
+    const now = await this.app.client().call("mcc_read_playlist", {});
+    this.current = now;
+    this.refresh();
+    const ed = editors.get("mcc");
+    if (ed && ed.loaded && !ed.dirty) await ed.load();
+    const ids = (p) => JSON.stringify(p.entries.map((e) => [e.name, e.gametype.id, e.maps.map((m) => [m.id, m.count])]));
+    if (before && before.waiting && !now.waiting && ids(before.waiting) === ids(now)) {
+      vscode.window.showInformationMessage("MCC closed, and its new playlist is in place. You can open MCC again.");
+    }
+  }
+
   getTreeItem(item) {
     return item;
   }
@@ -107,6 +138,7 @@ class PlaylistsProvider {
   async roots() {
     const [current, cat] = await Promise.all([this.app.client().call("mcc_read_playlist", {}), catalog(this.app)]);
     this.current = current;
+    this.follow(current);
     const now = new Item("In MCC now", vscode.TreeItemCollapsibleState.Expanded, { entries: [], cat, mcc: true });
     now.iconPath = new vscode.ThemeIcon("broadcast");
     now.command = { command: "reachWorkshop.editPlaylist", title: "Edit Playlist", arguments: [{ mcc: true }] };
@@ -130,7 +162,14 @@ class PlaylistsProvider {
     const mine = new Item("My Playlists", vscode.TreeItemCollapsibleState.Expanded, { group: "mine", cat });
     mine.iconPath = new vscode.ThemeIcon("list-unordered");
     mine.contextValue = "reach.playlistGroup";
-    return [now, mine];
+    if (!current.waiting) return [now, mine];
+    const w = current.waiting;
+    const next = new Item("Waiting for MCC to close", vscode.TreeItemCollapsibleState.Expanded, { cat, entries: w.entries.map((e) => ({ name: e.name, gametype: e.gametype, maps: e.maps, mcc: true })) });
+    next.iconPath = new vscode.ThemeIcon("clock");
+    next.description = `${w.entries.length} entr${w.entries.length === 1 ? "y" : "ies"}`;
+    next.contextValue = "reach.playlistWaiting";
+    next.tooltip = WAITING;
+    return [now, next, mine];
   }
 
   async mine() {
@@ -207,6 +246,8 @@ class PlaylistsProvider {
     return [row(e.gametype, "gametype"), ...e.maps.map((m) => row(m, "map", m.count))];
   }
 }
+
+const WAITING = "MCC is open, and would save its own playlist over this one. Close MCC completely, wait about 5 seconds, then open it again: the playlist goes in while it's closed.";
 
 // --- the editor --------------------------------------------------------------------------------
 
@@ -288,9 +329,10 @@ class PlaylistEditor {
       this.dirty = true;
     } else {
       this.current = await this.app.client().call("mcc_read_playlist", {});
-      data = fromMcc(this.current, this.cat, notes);
+      data = fromMcc(this.current.waiting || this.current, this.cat, notes);
       this.dirty = notes.length > 0; // renamed files were put back in: saving keeps that
-      if (!this.current.exists) notes.push("MCC hasn't saved a playlist yet. Add entries and Save to MCC to make one.");
+      if (this.current.waiting) notes.push(`This is the playlist that's waiting. ${WAITING}`);
+      else if (!this.current.exists) notes.push("MCC hasn't saved a playlist yet. Add entries and Save to MCC to make one.");
     }
     this.data = data;
     const pick = (x) => ({ ref: x.ref, title: x.title, fileName: x.fileName, location: x.location, mapId: x.mapId });
@@ -407,7 +449,7 @@ class PlaylistEditor {
 function register(app, context, cmd, withProgress) {
   const view = new PlaylistsProvider(app);
   app.playlistsView = view;
-  context.subscriptions.push(vscode.window.registerTreeDataProvider("reachWorkshop.playlists", view));
+  context.subscriptions.push(vscode.window.registerTreeDataProvider("reachWorkshop.playlists", view), { dispose: () => view.unfollow() });
   const watcher = vscode.workspace.createFileSystemWatcher(`**/*${playlist.SUFFIX}`);
   context.subscriptions.push(watcher, watcher.onDidCreate(() => view.refresh()), watcher.onDidDelete(() => view.refresh()), watcher.onDidChange(() => view.refresh()));
 
@@ -468,10 +510,26 @@ function register(app, context, cmd, withProgress) {
     const r = await withProgress("Sending the playlist to MCC…", () => app.client().call("mcc_set_playlist", { entries }));
     view.refresh();
     app.refreshTrees();
-    const what = file ? `MCC's playlist is now ${data.name}` : "Saved MCC's playlist";
-    vscode.window.showInformationMessage(
-      `${what} (${r.entries} entr${r.entries === 1 ? "y" : "ies"}). The old one was backed up. If MCC is running, restart it to see the change.`,
-    );
+    if (r.waiting) sayWaiting(file ? data.name : "The playlist");
+    else {
+      const what = file ? `MCC's playlist is now ${data.name}` : "Saved MCC's playlist";
+      vscode.window.showInformationMessage(`${what} (${r.entries} entr${r.entries === 1 ? "y" : "ies"}). The old one was backed up.`);
+    }
+    return r;
+  });
+
+  const sayWaiting = (what) =>
+    vscode.window.showInformationMessage(`${what} is waiting for MCC to close. Close MCC completely, wait about 5 seconds, then open it again.`, "Cancel").then((c) => {
+      if (c) vscode.commands.executeCommand("reachWorkshop.cancelWaitingPlaylist");
+    });
+
+  cmd("reachWorkshop.cancelWaitingPlaylist", async () => {
+    const r = await app.client().call("mcc_set_playlist", { cancel_waiting: true });
+    if (view.current) delete view.current.waiting;
+    view.refresh();
+    const ed = editors.get("mcc");
+    if (ed && !ed.dirty) await ed.load();
+    if (!r.cancelled) vscode.window.showInformationMessage("No playlist was waiting: it may be in place already.");
     return r;
   });
 
@@ -482,6 +540,7 @@ function register(app, context, cmd, withProgress) {
     const ed = editors.get("mcc");
     if (ed && !ed.dirty) await ed.load();
     if (!r.fixed.length) vscode.window.showInformationMessage("Nothing to fix: no file in MCC's playlist was renamed by Reach Workshop.");
+    else if (r.waiting) sayWaiting("The fixed playlist");
     else vscode.window.showInformationMessage(`MCC's playlist points at the new names again: ${r.fixed.map((f) => path.basename(f.now)).join(", ")}. The old playlist was backed up.`);
     return r;
   });

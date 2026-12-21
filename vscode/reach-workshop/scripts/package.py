@@ -53,6 +53,9 @@ def manifest(pkg):
 
 def main(out_dir):
     pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    title = pkg["contributes"]["viewsContainers"]["activitybar"][0]["title"]  # the sidebar shows the version
+    if title != f"Reach Workshop {pkg['version']}":
+        sys.exit(f"The sidebar's title is \"{title}\", but the version is {pkg['version']}: change both in package.json.")
     out = Path(out_dir) / f"{pkg['name']}-{pkg['version']}.vsix"
     out.parent.mkdir(parents=True, exist_ok=True)
     files = []
