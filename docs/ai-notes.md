@@ -51,6 +51,23 @@ Use the `rvt_*` tools, not the file format. The compiler is the judge: compile, 
 | A string can't be removed. | Something still uses it. The gametype's own name is in the same table. | Change the lists that use it first. |
 | The Forge version doesn't match the normal one. | It can be meant to have its own script and settings. | Don't sync them. `rvt_make_forge_copy` is only a starting point. |
 
+### MCC says the gametype was made by "343 Industries"
+
+MCC doesn't show the author name stored in the file. It looks the author up by Xbox ID (XUID), and a file made by a tool has none
+(`0x0000000000000000`).
+
+New gametypes get it by themselves: `rvt_new_gametype`, a Forge copy, and a build into a file that doesn't exist yet make the user
+creator and editor, now. A build into a gametype the user made keeps its creator and creation time, and sets the editor and edit time.
+Anyone else's gametype is left alone. For one made earlier, or by another tool:
+
+1. `mcc_author` gives the user's XUID (from the name of their `LocalFiles\<XUID>` folder) and their gamertag (from files they saved
+   in MCC), as `created_by` and `modified_by`.
+2. Put its `metadata` in the project's `.reach-settings.json`, or pass it to `rvt_set_settings`. Keep `is_online_id` true.
+3. Build. MCC shows the new author in the gametype's Summary. In VS Code, **Set Me as Author** in Edit Settings does steps 1 and 2.
+
+Only ever use the user's own XUID. Never copy one from a downloaded file: MCC would show that person as the author. The "UNTRUSTED
+FILE" warning stays: it's about signing, not the author. Map variants (`.mvar`) probably work the same way, but that hasn't been tested.
+
 `rvt_hot_reload` writes a file. The user then picks Hot Reload in MCC's pause menu.
 
 ## How map files work

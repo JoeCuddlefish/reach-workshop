@@ -155,6 +155,8 @@ always in the same order, so diffs show only what changed.
 
 **Edit Settings** (a form for every setting, inside VS Code; on gametypes, projects, settings files, the Overview, and
 the settings file's editor title bar):
+- **Set Me as Author** (first page): your Xbox ID and gamertag as Created By and Modified By, so MCC doesn't say
+  343 Industries. Read from your Local Files folder and the files you saved in MCC.
 - Built from RVT's own settings description, so it covers everything RVT can edit: title and description, General,
   Respawn, Social, Map and Game (base traits, powerups), Teams (colors, per-language names), Loadouts, Title Update,
   Forge, Option Visibility, file headers, and the script's options, player traits, stats, HUD widgets, Forge labels,
@@ -202,7 +204,7 @@ and other agents.
 
 ---
 
-## AI tools (MCP server, 32 tools)
+## AI tools (MCP server, 33 tools)
 
 Python standard library only; stdio JSON-RPC. Every tool that changes or renames a file backs it up first.
 
@@ -226,6 +228,9 @@ Python standard library only; stdio JSON-RPC. Every tool that changes or renames
   `mcc_alphabetize_folder` (one folder)
 - Playlists: `mcc_read_playlist` (entries resolved to files; lost ones say what they were renamed to),
   `mcc_set_playlist`, `mcc_fix_playlist`. Renames and their restores keep MCC's playlist pointing at the files.
+- Author: new gametypes (new, Forge copy, first build) get the user as creator and editor, with the time; builds of their own
+  gametypes update the editor and edit time; other people's are left alone. `mcc_author` gives the user's XUID (from their Local
+  Files folder) and gamertag (from files they saved), for older files. Without it MCC shows "343 Industries".
 - Backups: `mcc_list_backups`, `mcc_restore_backup`
 - Forge maps, made or changed as files:
   - `map_new`: an empty map on a base map, or a copy of a map; straight into Built-in if wanted.

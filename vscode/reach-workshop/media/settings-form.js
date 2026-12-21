@@ -993,6 +993,11 @@
       if (page.id === "option_visibility" && S.names) body.append(visibilityPage());
       else if (node.type === "array") body.append(listBlock(page.segs, node, value, 0));
       else body.append(fields(page.segs, node, value, 0));
+      if (page.id === "metadata" && !S.readOnly) {
+        const me = el("button", { type: "button", text: "Set Me as Author" });
+        me.addEventListener("click", () => send({ type: "setAuthor" }));
+        body.append(el("div", { class: "author-row" }, me, el("span", { class: "muted small", text: "MCC finds the author by Xbox ID. Without yours, it shows 343 Industries." })));
+      }
     }
     markRows();
     main.scrollTop = ui.scroll[ui.page] !== undefined && !ui.filter ? ui.scroll[ui.page] : scroll;

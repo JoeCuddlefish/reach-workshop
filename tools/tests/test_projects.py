@@ -15,7 +15,7 @@ from pathlib import Path
 from mcp_client import Client, REPO
 
 sys.path.insert(0, str(REPO / "mcp"))
-from rvt_mcp import config, projects  # noqa: E402
+from rvt_mcp import config, mcc_strings, projects  # noqa: E402
 
 failures = []
 
@@ -148,6 +148,51 @@ try:
     check("build" not in next(x for x in builds()["builds"] if x["id"] == changed), "a gametype changed by something else isn't paired with the wrong script")
     err, v = client.call("mcc_list_backups", script=str(lua))
     check(err, "script without output is refused")
+
+    print("[the user as author, so MCC doesn't say 343 Industries]")
+    err, v = client.call("mcc_author")
+    check(err, "no Local Files folder: the Xbox ID isn't known")
+    me, other = 0x0009000000000ABC, 0x0009000000000DEF
+
+    def set_author(path, xuid, name, which=(0x78, 0x9C)):
+        data = bytearray(path.read_bytes())
+        for off in which:
+            data[off + 8:off + 32] = xuid.to_bytes(8, "little") + name.encode("latin-1").ljust(16, b"\0")
+        path.write_bytes(bytes(data))
+
+    saved = tmp / "profile" / "AppData" / "LocalLow" / "MCC" / "LocalFiles" / f"{me:016x}" / "HaloReach" / "GameType"
+    saved.mkdir(parents=True)
+    shutil.copyfile(stock, saved / "saved in MCC.bin")
+    set_author(saved / "saved in MCC.bin", me, "Tester", which=(0x9C,))
+    err, v = client.call("mcc_author")
+    check(not err and v["xuid"] == f"0x{me:016X}" and v["gamertag"] == "Tester", "Xbox ID from the folder, gamertag from a saved file")
+
+    def info(path):
+        r = client.call("rvt_variant_info", variant=str(path))[1]
+        return {k: (int(str(r[k]["xuid"]), 16), r[k]["name"], r[k]["timestamp"]) for k in ("created_by", "modified_by")}
+
+    import time
+    place = tmp / "authors"
+    place.mkdir()
+    err, v = client.call("rvt_new_gametype", base=stock.name, name="Mine", folder=str(place))
+    a = info(v["path"])
+    check(not err and a["created_by"][:2] == a["modified_by"][:2] == (me, "Tester") and abs(a["created_by"][2] - time.time()) < 300, "a new gametype: creator and editor, now")
+    script = place / "Mine.lua"
+    script.write_text("for each player do\n   current_player.score = 1\nend\n", encoding="utf-8")
+    built = place / "Built.bin"
+    client.call("rvt_compile", variant=str(stock), script_file=str(script), output=str(built), inline_ifs=False)
+    first = info(built)
+    check(first["created_by"][:2] == (me, "Tester"), "a first build into a new file, from a stock gametype: the user made it")
+    time.sleep(1.2)
+    client.call("rvt_compile", variant=str(stock), script_file=str(script), output=str(built), inline_ifs=False)
+    again = info(built)
+    check(again["created_by"] == first["created_by"] and again["modified_by"][2] > first["modified_by"][2], "a rebuild keeps the creator and its date, and updates the edit time")
+    theirs = place / "Theirs.bin"
+    shutil.copyfile(stock, theirs)
+    set_author(theirs, other, "Someone")
+    client.call("rvt_compile", variant=str(theirs), script_file=str(script), output=str(theirs), inline_ifs=False)
+    after = mcc_strings.authors(theirs)
+    check((after["created_by"]["xuid"], after["modified_by"]["name"]) == (other, "Someone"), "someone else's gametype is left alone")
 finally:
     client.close()
 

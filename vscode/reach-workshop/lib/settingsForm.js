@@ -283,6 +283,9 @@ class SettingsPanel {
         case "export":
           await this.exportSettings();
           break;
+        case "setAuthor":
+          await this.setAuthor();
+          break;
         case "open":
           if (m.file) await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(m.file));
           break;
@@ -314,6 +317,16 @@ class SettingsPanel {
     else jsonc.setIn(this.target, w.path, clone(w.value));
     await this.post({ type: "written", path: segs, target: this.target, pending: true });
     return w;
+  }
+
+  /** Created by and modified by: the user, by Xbox ID and gamertag. */
+  async setAuthor() {
+    const me = await this.app.client().call("mcc_author", {});
+    for (const who of ["created_by", "modified_by"]) for (const [k, v] of Object.entries(me.metadata[who])) await this.set(["metadata", who, k], v);
+    await this.post(this.view());
+    const name = me.gamertag || me.xuid;
+    await this.post({ type: "saved", message: this.mode === "file" ? `${name} is the author now. The next build puts it in the gametype.` : `${name} is the author now. Save to Gametype to keep it.` });
+    return me;
   }
 
   /** Has the page render every section with every group open; resolves with {pages: {id: settings shown}, errors}. */

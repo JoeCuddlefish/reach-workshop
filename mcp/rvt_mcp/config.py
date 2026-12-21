@@ -98,6 +98,15 @@ def saved_folder(kind):
     return None
 
 
+def player_xuid():
+    """The user's Xbox ID, from the name of their Local Files folder (LocalFiles/<xuid>), as "0x0009...". Or None."""
+    folder = saved_folder("gametypes")
+    for p in (folder.parents if folder else []):
+        if p.parent.name == "LocalFiles":
+            return "0x" + p.name.upper() if re.fullmatch(r"[0-9a-fA-F]{16}", p.name) else None
+    return None
+
+
 def downloaded_folder(kind):
     sub = "GameType" if kind == "gametypes" else "Map"
     return MCC_LOCALLOW / "Temporary" / "UserContent" / "HaloReach" / sub

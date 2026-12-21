@@ -1,6 +1,6 @@
 # The tools
 
-All 32 tools of the `rvt` MCP server. Each tool's own description has its exact arguments.
+All 33 tools of the `rvt` MCP server. Each tool's own description has its exact arguments.
 
 Every tool that replaces or renames a file backs it up first. MCC's own files are protected.
 
@@ -52,5 +52,6 @@ The map tools know nothing about any particular gametype. The person asking says
 | `mcc_read_playlist` | MCC's Custom Games Browser playlist. |
 | `mcc_set_playlist` | Replaces it. |
 | `mcc_fix_playlist` | Points it at files that were renamed. |
+| `mcc_author` | The user's Xbox ID and gamertag, as a gametype's author, so MCC doesn't show "343 Industries". New gametypes and builds of the user's own get it by themselves. |
 | `mcc_list_backups` | Backups, newest first. With a project's script and gametype: its earlier builds. |
 | `mcc_restore_backup` | Puts one back. A build comes back with the script and settings that made it. The restore is backed up too. |

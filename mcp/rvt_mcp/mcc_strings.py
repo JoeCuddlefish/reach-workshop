@@ -138,6 +138,42 @@ def base_map_id(data):
     return v if v > 0 else None
 
 
+AUTHOR_OFFSETS = (0x30 + 0x48, 0x30 + 0x6C)  # content header (chdr): created_by, modified_by. Each: time (8), XUID (8, little-endian), name (16)
+
+
+def authors(path):
+    """A file's created_by and modified_by as stored in its content header: {xuid, timestamp, name}, or None."""
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read(0x300)
+    except OSError:
+        return None
+    if data[:4] != b"_blf" or data[0x30:0x34] != b"chdr" or len(data) < AUTHOR_OFFSETS[1] + 32:
+        return None
+    read = lambda off: {"timestamp": int.from_bytes(data[off:off + 8], "little"), "xuid": int.from_bytes(data[off + 8:off + 16], "little"),
+                        "name": data[off + 16:off + 32].split(b"\0")[0].decode("latin-1")}
+    return {"created_by": read(AUTHOR_OFFSETS[0]), "modified_by": read(AUTHOR_OFFSETS[1])}
+
+
+def gamertag(xuid, folders):
+    """The name most often saved with this XUID in the files of these folders, or None."""
+    want = xuid.to_bytes(8, "little")
+    names = {}
+    for folder in folders:
+        for f in (Path(folder).iterdir() if folder and Path(folder).is_dir() else []):
+            try:
+                with open(f, "rb") as fh:
+                    data = fh.read(0x300)
+            except OSError:
+                continue
+            for off in AUTHOR_OFFSETS:
+                if data[:4] == b"_blf" and data[off + 8:off + 16] == want:
+                    name = data[off + 16:off + 32].split(b"\0")[0].decode("latin-1")
+                    if len(name) > 1:
+                        names[name] = names.get(name, 0) + 1
+    return max(names, key=names.get) if names else None
+
+
 def list_files(folder, extensions=BROWSE_EXTENSIONS):
     out = []
     folder = Path(folder)

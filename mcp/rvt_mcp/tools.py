@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 from . import __version__, backups, config, hotreload, map_edit, mapfile, mapstudio, mcc_strings, playlists, projects, rvt, jsonc, script_fit
@@ -82,6 +83,44 @@ def _output_path(output, default):
 def _backup_if_exists(operation, *paths):
     existing = [p for p in paths if Path(p).is_file()]
     return backups.backup_files(operation, existing) if existing else None
+
+
+def _me():
+    """(xuid as "0x...", gamertag or None) of the user, or None when MCC's Local Files folder isn't found."""
+    xuid = config.player_xuid()
+    if not xuid:
+        return None
+    return xuid, mcc_strings.gamertag(int(xuid, 16), [config.saved_folder("gametypes"), config.saved_folder("maps")])
+
+
+def _with_author(settings, previous=None):
+    """Settings with the user as author, so MCC doesn't say 343 Industries. A new file (previous=None) gets them as creator and editor,
+    now. One they made (previous's creator is them) keeps its creator and gets them as editor, now. Anyone else's is left alone, and
+    so is a creator the settings name themselves."""
+    me = _me()
+    if not me:
+        return settings
+    xuid, name = me
+    meta = dict((settings or {}).get("metadata") or {})
+    try:
+        asked = int(str((meta.get("created_by") or {}).get("xuid", "0")), 16)
+    except ValueError:
+        asked = 0
+    if asked and asked != int(xuid, 16):
+        return settings
+    def person(when, gamertag=None):
+        return {"is_online_id": True, "xuid": xuid, "timestamp": when, **({"name": gamertag or name} if gamertag or name else {})}
+    now = int(time.time())
+    if previous is None:
+        created = person(now)
+    else:
+        before = mcc_strings.authors(previous)
+        if not before or before["created_by"]["xuid"] != int(xuid, 16):
+            return settings if not asked else {**settings, "metadata": {**meta, "modified_by": person(now)}}
+        created = person(before["created_by"]["timestamp"], before["created_by"]["name"])
+    if asked:
+        created = {**created, **meta["created_by"], "xuid": xuid}
+    return {**(settings or {}), "metadata": {**meta, "created_by": created, "modified_by": person(now)}}
 
 
 def _load_settings_arg(settings, settings_file):
@@ -201,7 +240,7 @@ def rvt_new_gametype(base, name, title=None, description=None, location="workspa
     if description is not None:
         meta["description"] = description
     backup = _backup_if_exists("new_gametype", out)
-    ok, report, _ = rvt.apply(src, outputs=[out], settings={"metadata": meta} if meta else None)
+    ok, report, _ = rvt.apply(src, outputs=[out], settings=_with_author({"metadata": meta}))
     if not ok:
         raise ToolError("Couldn't create the gametype.", _report_view(report))
     return {"path": str(out), "base": str(src), "backup_of_overwritten_file": backup, **_report_view(report),
@@ -506,7 +545,7 @@ def rvt_make_forge_copy(variant, title=None, output=None, overwrite=False):
     if out.exists() and not overwrite:
         raise ToolError(f"{out.name} already exists. Give another title or `output`, or pass overwrite=true to replace it.")
     backup = _backup_if_exists("forge_copy", out)
-    ok, report, _ = rvt.apply(path, outputs=[out], settings=forge_patch(title))
+    ok, report, _ = rvt.apply(path, outputs=[out], settings=_with_author(forge_patch(title), path))
     if not ok:
         raise ToolError("The Forge copy wasn't made.", _report_view(report))
     return {"path": str(out), "title": title, "backup": backup, **_report_view(report),
@@ -563,6 +602,8 @@ def rvt_compile(variant, script_file=None, script=None, settings=None, settings_
             script_file.write_text(script, encoding="utf-8")
         elif not Path(script_file).is_file():
             raise ToolError(f"Script file not found: {script_file}")
+        if not check_only:
+            settings = _with_author(settings, out if out.is_file() else None)
         backup = None
         if not check_only and out.is_file():
             # With the script that made it, if this script's last build did.
@@ -1242,6 +1283,23 @@ def map_picture(map, output=None, camera=None, look_at=None, size=(1280, 720)):
     outside = mapstudio.picture(path, out, camera, look_at, [int(v) for v in size])
     return {"picture": str(out), "camera": [round(c, 2) for c in camera], "look_at": [round(c, 2) for c in look_at],
             "objects_outside_playable_space": outside}
+
+
+@server.tool("mcc_author",
+             "The user's own Xbox ID (XUID) and gamertag, ready to use as a gametype's or map's created_by and modified_by. MCC shows a "
+             "file's author by its XUID: a file made by a tool has none, so MCC says \"343 Industries\". Put `metadata` in the project's "
+             "settings file (or pass it to rvt_set_settings), then build. Only ever use the user's own XUID, never one from someone else's file.",
+             {"type": "object", "properties": {}})
+def mcc_author():
+    xuid = config.player_xuid()
+    if not xuid:
+        raise ToolError("MCC's Local Files folder wasn't found, so the user's Xbox ID isn't known. Ask them to save any gametype in MCC "
+                        "once, or for their XUID.")
+    name = mcc_strings.gamertag(int(xuid, 16), [config.saved_folder("gametypes"), config.saved_folder("maps")])
+    person = {"is_online_id": True, "xuid": xuid, **({"name": name} if name else {})}
+    return {"xuid": xuid, "gamertag": name, "metadata": {"created_by": dict(person), "modified_by": dict(person)},
+            "note": "Times are left as they are. MCC still marks the file UNTRUSTED FILE: that's about signing, not the author."
+                    + ("" if name else " No saved file had their gamertag, so the name is left as it is: MCC shows the one it finds by XUID.")}
 
 
 @server.tool("mcc_list_backups",

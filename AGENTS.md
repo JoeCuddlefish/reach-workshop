@@ -28,6 +28,7 @@ tells you which tool does what and where to look things up. Read it before your 
 | Give a script and its gametype a project in VS Code | `rvt_create_project` | [Projects](#projects) |
 | Change a script | `rvt_decompile` (or their script file), then `rvt_compile` with `check_only`; [building is up to the user](#a-script-thats-already-linked) | [Script reference](#script-reference) |
 | Change settings (score, time, traits, loadouts, teams…) | `rvt_get_settings`, `rvt_set_settings`; `rvt_settings_schema` for every key | |
+| Show them as the author in MCC (not "343 Industries") | `mcc_author`, then the settings file or `rvt_set_settings` | [docs/ai-notes.md](docs/ai-notes.md) |
 | Copy settings to another gametype | `rvt_copy_settings` | |
 | Put a script into a gametype it wasn't written for | `rvt_fit_script` | [docs/ai-notes.md](docs/ai-notes.md) |
 | Make a Forge version of a gametype | `rvt_make_forge_copy` (once; never synced afterwards) | |
