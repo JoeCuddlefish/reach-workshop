@@ -3,7 +3,7 @@
 What Reach Workshop can do, in short. To start, see the [README](README.md); for how to use each part in VS Code, the
 [extension's guide](vscode/reach-workshop/README.md); for every AI tool, [docs/tools.md](docs/tools.md).
 
-Last updated: 2026-12-21 (map pictures, checks, new maps and Halo Map Studio in VS Code; titles edited on the map's page; AI can read Bungie's scripts; setup can install Python and connect Claude Code).
+Last updated: 2026-12-21 (F5 works from the sidebar; New Project lists your gametypes; map pictures, checks, new maps and Halo Map Studio in VS Code; titles edited on the map's page; AI can read Bungie's scripts; setup can install Python and connect Claude Code).
 
 **Always:** offline play with Easy Anti-Cheat off. Only files are changed, never the game's memory. Every file is backed up before it's replaced
 or renamed. MCC's own files are never changed.

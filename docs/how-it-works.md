@@ -4,8 +4,8 @@ For people who want to change Reach Workshop, or check what it does to their fil
 
 ```mermaid
 flowchart LR
-  AI[AI app] --> S[MCP server<br/>mcp/rvt_mcp]
-  VS[VS Code extension<br/>vscode/reach-workshop] --> S
+  VS[VS Code extension<br/>vscode/reach-workshop] --> S[MCP server<br/>mcp/rvt_mcp]
+  AI[AI app] --> S
   S -->|gametypes| RVT[ReachVariantTool<br/>no window]
   S -->|names, ground, pictures| HMS[Halo Map Studio<br/>no window]
   S -->|reads and writes| F[(MCC's map, gametype,<br/>playlist and hot reload files)]

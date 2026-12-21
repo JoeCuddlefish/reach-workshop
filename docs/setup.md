@@ -11,12 +11,17 @@ Everything goes inside this folder, so deleting the folder removes it. Only the 
 | What | Where it goes | Needed for |
 |---|---|---|
 | [ReachVariantTool v2.3.4-hotreload.2](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.2) | `build\rvt` | Everything with gametypes. The official ReachVariantTool doesn't have the command line this uses. |
+| Reach Workshop extension | VS Code | Using it in VS Code |
 | [Halo Map Studio 1.8.0](https://github.com/Sopitive/HaloMapStudio/releases/tag/v1.8.0) | `Halo Map Studio` | Adding objects to maps, object names, map pictures |
 | [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | `rvt-ai-docs` | AI looking up script functions without the internet |
-| Reach Workshop extension | VS Code | Using it by hand |
 
 To do it yourself: extract the first two zips so that `build\rvt\ReachVariantTool.exe` and `Halo Map Studio\hms-app.exe` exist. For the extension,
 download the `.vsix` from the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases), then in VS Code open Extensions → **…** → **Install from VSIX…**.
+
+## VS Code
+
+Open this folder in VS Code, then click the Reach icon on the left. Your own scripts can be in any folder: add it with **Add Folder to Workspace**.
+If you installed VS Code after running setup, run setup again to get the extension.
 
 ## Connect an AI app
 

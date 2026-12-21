@@ -45,9 +45,12 @@ async function makePicture(app, map) {
   return app.client().call("map_picture", { map, output: out, size: [1200, 675] });
 }
 
-/** Asks for a gametype: this workspace's projects first, then Saved and Built-in. Returns its path. */
-async function pickGametype(app, title) {
-  const items = [];
+/**
+ * Asks for a gametype: this workspace's projects first, then Saved and Built-in. Returns its path.
+ * browse: asks for any other file; adds a Browse… row that uses it. (It goes away while typing, so Enter picks the best match.)
+ */
+async function pickGametype(app, title, { browse } = {}) {
+  const items = browse ? [{ label: "$(folder-opened) Browse…", description: "Any gametype (.bin) on this PC", browse: true }] : [];
   const seen = new Set();
   const add = (label, file, description) => {
     const key = path.resolve(file).toLowerCase();
@@ -66,6 +69,7 @@ async function pickGametype(app, title) {
     }
   }
   const picked = await vscode.window.showQuickPick(items, { title, placeHolder: "Pick a gametype", matchOnDescription: true });
+  if (picked && picked.browse) return browse();
   return picked && picked.file;
 }
 

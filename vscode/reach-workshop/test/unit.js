@@ -403,6 +403,15 @@ async function main() {
       assert.deepStrictEqual(await on.namesFor({ exe: "x", haloreach: tmp, mapId: 1 }), { names: null, why: "no-map" });
     });
 
+    await test("F5 and Ctrl+Shift+B work from the sidebar too, not only with the cursor in the script", () => {
+      const { keybindings } = require("../package.json").contributes;
+      for (const key of ["f5", "ctrl+shift+b"]) {
+        const { when } = keybindings.find((k) => k.key === key);
+        assert.match(when, /reachWorkshop\.scriptHasProject/);
+        assert.doesNotMatch(when, /editorLangId|editorTextFocus/, `${key}: those are only set while the editor has focus`);
+      }
+    });
+
     await test("object names: Halo Map Studio names the objects on MCC's own maps", async () => {
       const on = require("../lib/objectNames");
       const exe = on.findExe("", path.join(__dirname, "..", "..", ".."));

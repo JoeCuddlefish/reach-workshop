@@ -28,7 +28,7 @@ The buttons above each list search, filter, sort and add. **+** on Maps makes a 
 
 **Start a project** in one of two ways:
 
-- **New Project from Gametype…** (right-click any gametype) makes a folder with its script, its settings and a copy to start from.
+- **New Project from Gametype…** (right-click any gametype, or use the button and pick one from the list) makes a folder with its script, its settings and a copy to start from.
 - **Link** (🔗 next to a script) connects a script you have to a gametype. Pick one you already have and builds save over it, backed up every
   time. Or pick **New gametype…**: Built-in is best while testing (no restart needed); only Saved can be uploaded to File Share.
 

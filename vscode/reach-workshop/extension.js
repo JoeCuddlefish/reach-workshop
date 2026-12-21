@@ -679,7 +679,7 @@ function activate(context) {
   });
 
   cmd("reachWorkshop.newProject", async (target) => {
-    const source = await fileFrom(target, "gametype");
+    const source = targetPath(target) || (await mapTools.pickGametype(app, "New project: start from which gametype?", { browse: () => pickFile("gametype") }));
     if (!source) return;
     let title = path.basename(source, path.extname(source));
     try {

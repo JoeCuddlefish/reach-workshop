@@ -196,12 +196,12 @@ def parts():
     from rvt_mcp import config
     yield ("ReachVariantTool", "reads, edits and compiles gametypes", rvt_problem,
            lambda: fetch(RVT, config.RVT_EXE.parent, "ReachVariantTool.exe"), True)
+    if code_command():
+        yield ("VS Code extension", "the Reach sidebar and editors", extension_problem, install_extension, False)
     yield ("Halo Map Studio", "object names, ground height and pictures for maps", studio_problem,
            lambda: fetch(STUDIO, ROOT / "Halo Map Studio", "hms-app.exe"), False)
     yield ("Script reference", "what AI looks up to write scripts", lambda: None if (ROOT / "rvt-ai-docs/llms.txt").is_file() else "not downloaded yet",
            lambda: fetch(DOCS, ROOT / "rvt-ai-docs", "llms.txt"), False)
-    if code_command():
-        yield ("VS Code extension", "the Reach sidebar and editors", extension_problem, install_extension, False)
 
 
 def offer_claude(server):
@@ -287,11 +287,11 @@ def main():
         server = ROOT / "mcp" / "rvt_mcp_server.py"
         everywhere = not a.check and not a.yes and offer_claude(server)
         print(f"""
+Use it in VS Code
+  Open this folder, then click the Reach icon on the left.
 Use it with AI
   Claude Code: {"open any folder and say what you want." if everywhere else "open this folder and say what you want."}
   Other apps:  add an MCP server that runs  python "{server}"
-Use it in VS Code
-  Open this folder, then click the Reach icon on the left.
 
 More: README.md""")
     return 0 if ready else 1
