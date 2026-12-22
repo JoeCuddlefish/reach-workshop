@@ -86,8 +86,18 @@ replaces Reach Workshop's own files, and updates the VS Code extension and the s
 - Your gametypes, scripts, `workspace` and `backups` stay as they are. Files it replaces are copied to `backups` first, in case you had changed one.
 - If the update can't finish, everything is put back.
 - In a Git copy, it leaves the files alone: use `git pull`, then run setup.
-- **From 0.3.0 or older**, do it by hand once, because those versions can't update themselves: extract the new version over the old folder, then run
-  `setup.cmd`.
+- **From 0.3.0 or older**, get the new version once by hand, because those versions can't update themselves: download
+  [ReachWorkshop.zip](https://github.com/JoeCuddlefish/reach-workshop/releases), extract it to a new folder, and run its `setup.cmd`.
+
+### An old copy in another folder
+
+When setup finds one, it asks once, then:
+
+- switches VS Code, Claude Code, Claude Desktop and Cursor from the old copy to this one, if they used it. Their settings are backed up first.
+- copies the old copy's backups here, so you can still restore them.
+- tells you what's yours in the old folder. It never deletes that folder: move out what you want to keep, then delete it yourself.
+
+`setup.cmd --check` shows what it found and changes nothing. It leaves Git copies alone.
 
 ## Without AI or VS Code
 

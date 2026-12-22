@@ -1,4 +1,4 @@
-"""Tests how setup.cmd updates Reach Workshop, on a copy in a temp folder. Needs no internet, and installs nothing.
+"""Tests how setup.cmd updates Reach Workshop and cleans up after old copies, in a temp folder. Needs no internet, and installs nothing.
 
   python tools/tests/test_setup.py
 
@@ -77,7 +77,7 @@ env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("RVT_", 
 # Stands in for ReachVariantTool: any program that accepts --help.
 shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/curl.exe", tmp / "tool.exe")
 env.update(PATH=os.pathsep.join([str(Path(sys.executable).parent), str(Path(os.environ["SystemRoot"]) / "System32")]),
-           MCC_INSTALL=str(tmp / "mcc"), RVT_EXE=str(tmp / "tool.exe"), REACH_HALO_MAP_STUDIO=str(tmp / "studio"), PYTHONIOENCODING="utf-8")
+           APPDATA=str(tmp / "roaming"), USERPROFILE=str(tmp / "profile"), MCC_INSTALL=str(tmp / "mcc"), RVT_EXE=str(tmp / "tool.exe"), REACH_HALO_MAP_STUDIO=str(tmp / "studio"), PYTHONIOENCODING="utf-8")
 
 
 def run(home, *args, keys=""):
@@ -156,6 +156,73 @@ try:
     (tmp / "releases.json").unlink()
     code, out = run(home, "--yes")
     check(code == 0 and "couldn't check" in out and version(home) == "1.9.0", "no internet: the rest of setup still works", out)
+
+    print("[an old copy in another folder]")
+    old, fresh = tmp / "Reach Workshop 1", tmp / "somewhere else" / "Reach Workshop"
+    make_copy(old, "0.2.0")
+    make_copy(fresh, "1.10.0")
+    (fresh / "rvt-ai-docs").mkdir()
+    (fresh / "rvt-ai-docs/llms.txt").write_text("docs", encoding="utf-8")
+    (old / "backups/20250101-000000_compile").mkdir(parents=True)
+    (old / "backups/20250101-000000_compile/manifest.json").write_text("{}", encoding="utf-8")
+    (old / "workspace").mkdir()
+    (old / "workspace/Mine.bin").write_bytes(b"mine")
+    code_settings, cursor = tmp / "roaming/Code/User/settings.json", tmp / "profile/.cursor/mcp.json"
+    slashes = lambda p: json.dumps(str(p))
+    server = lambda p: slashes(p / "mcp" / "rvt_mcp_server.py")
+    had = {code_settings: '{\r\n  // my "notes: don\'t touch\r\n  "editor.fontSize": 15,\r\n  "reachWorkshop.toolsFolder": ' + slashes(old) + ',\r\n}\r\n',
+           cursor: '{"mcpServers": {"other": {"command": "C:\\\\x.exe"}, "rvt": {"command": "python", "args": [' + server(old) + ']}}}'}
+    wanted = {code_settings: had[code_settings].replace(slashes(old), slashes(fresh)), cursor: had[cursor].replace(server(old), server(fresh))}
+    # A stand-in for Claude Code, that remembers one server.
+    (tmp / "bin").mkdir()
+    (tmp / "bin/claude.cmd").write_text(f'@"{sys.executable}" "{tmp / "bin/claude.py"}" %*\n', encoding="utf-8")
+    (tmp / "bin/claude.py").write_text("""import pathlib, sys
+s = pathlib.Path(__file__).with_name("server.txt")
+if sys.argv[2] == "add": s.write_text(sys.argv[-1])
+elif not s.is_file(): sys.exit(1)
+elif sys.argv[2] == "remove": s.unlink()
+else: print("rvt:\\n  Scope: User config (available in all your projects)\\n  Command: python\\n  Args: " + s.read_text())
+""", encoding="utf-8")
+    claude = tmp / "bin/server.txt"
+    env["PATH"] += os.pathsep + str(tmp / "bin")
+
+    def pointing(files=had, at=old):
+        for f, text in files.items():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(text.encode("utf-8"))
+        claude.write_text(str(at / "mcp" / "rvt_mcp_server.py"))
+
+    def same(files, at):
+        return all(f.read_bytes().decode("utf-8") == text for f, text in files.items()) and claude.read_text() == str(at / "mcp" / "rvt_mcp_server.py")
+
+    pointing()
+    before = contents(old)
+    code, out = run(fresh, "--check")
+    check(code == 0 and "VS Code and Cursor and Claude Code" in out and same(had, old), "--check says what still uses it, and changes nothing", out)
+    code, out = run(fresh, keys="n\n\n")
+    check("Switch VS Code" in out and same(had, old), "answering no changes nothing", out)
+    code, out = run(fresh, keys="\n\n")
+    check(code == 0 and same(wanted, fresh), "one Enter switches all three, and nothing else in their settings changes", out)
+    check((fresh / "backups/20250101-000000_compile/manifest.json").is_file(), "the old backups are copied over")
+    check(any(k.startswith("backups/") and v == had[code_settings].encode("utf-8") for k, v in contents(fresh).items()), "the settings from before are in a backup")
+    check(contents(old) == before and "move out what's yours: workspace" in out, "the old folder is left alone, and it says what's yours in it", out)
+    code, out = run(fresh, keys="\n\n")
+    check(code == 0 and "Old copy" not in out and "Switch" not in out, "running it again: nothing to clean up", out)
+
+    make_copy(tmp / "newer", "2.0.0")
+    newer = {code_settings: '{"reachWorkshop.toolsFolder": ' + slashes(tmp / "newer") + "}"}
+    pointing(newer, tmp / "newer")
+    code, out = run(fresh, "--yes")
+    check(code == 0 and same(newer, tmp / "newer") and "Old copy" not in out, "a newer copy keeps its apps", out)
+    pointing(at=tmp / "deleted")
+    code, out = run(fresh, "--yes")
+    check(code == 0 and claude.read_text() == str(fresh / "mcp" / "rvt_mcp_server.py"), "a folder that's gone is replaced too", out)
+
+    inside = old / "Reach Workshop"
+    shutil.copytree(fresh, inside)
+    pointing()
+    code, out = run(inside, "--yes")
+    check("Move it out" in out and same(had, old), "unzipped inside the old copy: it says to move it first", out)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

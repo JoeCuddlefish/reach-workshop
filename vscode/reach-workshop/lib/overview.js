@@ -536,6 +536,9 @@ class OverviewPanel {
     }
     function applyFilter() {
       const words = filterBox.value.toLowerCase().split(/\\s+/).filter(Boolean);
+      // A shorter list would shorten the page, and scroll it away from the box while you type. So the list keeps the room it has on screen.
+      const list = document.querySelector(".tablewrap");
+      list.style.minHeight = words.length ? Math.max(0, innerHeight - list.getBoundingClientRect().top) + "px" : "";
       let shown = 0;
       for (const r of objectRows) {
         const ok = words.every((w) => (w.includes(":") ? r.dataset.key.includes(w + " ") : r.dataset.key.includes(w)));

@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -87,7 +87,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.4.1",
+          "title": "Reach Workshop 0.4.2",
           "icon": "media/reach.svg"
         }
       ]

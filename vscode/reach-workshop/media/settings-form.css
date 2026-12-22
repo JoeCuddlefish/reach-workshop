@@ -25,6 +25,7 @@ h2 { font-size: 1.25em; font-weight: 600; margin: 20px 0 6px; }
 h3 { font-size: 1.05em; font-weight: 600; margin: 18px 0 4px; }
 .muted { color: var(--vscode-descriptionForeground); }
 .small { font-size: 0.9em; }
+.saved-state { min-width: 12em; min-height: 1.4em; } /* room for it from the start, so the page doesn't move when it appears */
 .mono { font-family: var(--vscode-editor-font-family); }
 
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 5px 12px; border-radius: 2px; cursor: pointer; font-family: inherit; font-size: inherit; }
