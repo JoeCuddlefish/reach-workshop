@@ -153,6 +153,13 @@ try:
     code, out = run(home, "--yes")
     check(code == 0 and "the newest version" in out and "Updating" not in out, "running it again: nothing to update", out)
 
+    print("[where the extension finds it]")
+    note = tmp / "profile/AppData/LocalLow/Reach Workshop/folder.txt"
+    check(note.is_file() and Path(note.read_text(encoding="utf-8")) == home, "setup writes down its folder")
+    note.unlink()
+    run(home, "--check")
+    check(not note.exists(), "--check doesn't")
+
     print("[the file that opens it in VS Code]")
     file = home / "Reach Workshop.code-workspace"
     check(not file.exists(), "isn't made without VS Code")

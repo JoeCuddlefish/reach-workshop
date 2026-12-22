@@ -28,6 +28,8 @@ HALO_MAP_STUDIO = _env_path("REACH_HALO_MAP_STUDIO", "") if os.environ.get("REAC
 
 USERPROFILE = Path(os.environ.get("USERPROFILE", str(Path.home())))
 MCC_LOCALLOW = USERPROFILE / "AppData" / "LocalLow" / "MCC"
+# Setup writes its own folder here, so the VS Code extension finds it whatever is open (lib/toolsFolder.js).
+FOLDER_NOTE = MCC_LOCALLOW.parent / "Reach Workshop" / "folder.txt"
 
 STEAM = Path(r"C:\Program Files (x86)\Steam")
 

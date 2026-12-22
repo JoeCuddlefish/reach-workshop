@@ -202,6 +202,13 @@ def make_workspace():
         WORKSPACE.write_text('{\n\t"folders": [\n\t\t{\n\t\t\t"path": "."\n\t\t}\n\t]\n}\n', encoding="utf-8")
 
 
+def note_folder():
+    """Tells the VS Code extension where this folder is."""
+    from rvt_mcp import config
+    config.FOLDER_NOTE.parent.mkdir(parents=True, exist_ok=True)
+    config.FOLDER_NOTE.write_text(str(ROOT), encoding="utf-8")
+
+
 def parts():
     """(name, what it's for, problem or None, how to fix it or None, needed)"""
     from rvt_mcp import config
@@ -449,6 +456,11 @@ def main():
         except ERRORS as e:
             print(f"kept the copy you have: {e}")
 
+    if not a.check:
+        try:
+            note_folder()
+        except OSError as e:
+            print(f"  Couldn't tell VS Code where this folder is, so choose it there if it asks: {e}")
     ready = mcc and not any(needed for *_, needed in missing)
     if ready:  # not before this copy works
         clean_up(a)

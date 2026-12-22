@@ -12,6 +12,7 @@ const mapTools = require("./lib/mapTools");
 const sounds = require("./lib/sounds");
 const projects = require("./lib/project");
 const updates = require("./lib/updates");
+const toolsFolder = require("./lib/toolsFolder");
 const { ProjectsProvider, FilesProvider, BackupsProvider, LOCATIONS, FOLDERS, byTitle } = require("./lib/trees");
 const { OverviewPanel } = require("./lib/overview");
 const { SettingsPanel } = require("./lib/settingsForm");
@@ -20,7 +21,6 @@ const schema = require("./lib/schema");
 const alphabetize = require("./lib/alphabetize");
 const languageFeatures = require("./lib/languageFeatures");
 
-const SERVER_SCRIPT = path.join("mcp", "rvt_mcp_server.py");
 const EXCLUDE = "{**/node_modules/**,**/.git/**,**/backups/**}";
 // Scripts open in our language, "megalo", also with Unfunkable's ReachVariantTool extension installed (.rvt: configurationDefaults in
 // package.json). Its language is "rvt": someone who picks that one in VS Code still gets checks and builds here.
@@ -47,27 +47,15 @@ class App {
     return vscode.workspace.getConfiguration("reachWorkshop");
   }
 
-  /** The folder holding mcp/rvt_mcp_server.py, or null. */
+  /** The Reach Workshop folder, or null. */
   toolsFolder() {
-    const has = (dir) => dir && fs.existsSync(path.join(dir, SERVER_SCRIPT));
-    const candidates = [
-      this.config().get("toolsFolder"),
-      process.env.REACH_WORKSHOP_TOOLS,
-      ...(vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
-      ...(vscode.workspace.workspaceFolders || []).map((f) => path.dirname(f.uri.fsPath)),
-    ];
-    for (const c of candidates) if (has(c)) return path.resolve(c);
-    return null;
+    return toolsFolder.find(this.config().get("toolsFolder"), (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath));
   }
 
   serverCommand() {
     const tools = this.toolsFolder();
-    if (!tools) {
-      throw new Error(
-        "Reach Workshop can't find the ReachVariantTool AI tools folder (the one with mcp/rvt_mcp_server.py). Run \"Reach: Locate ReachVariantTool AI Tools Folder...\" or set reachWorkshop.toolsFolder.",
-      );
-    }
-    return { python: this.config().get("python") || "python", server: path.join(tools, SERVER_SCRIPT), tools };
+    if (!tools) throw toolsFolder.missingError();
+    return { python: this.config().get("python") || "python", server: path.join(tools, toolsFolder.SERVER_SCRIPT), tools };
   }
 
   client() {
@@ -166,8 +154,10 @@ function guard(app, fn) {
       return await fn(...args);
     } catch (e) {
       app.log.error(errorText(e));
-      vscode.window.showErrorMessage(errorText(e), "Show Log").then((choice) => {
+      const button = e && e.code === toolsFolder.MISSING ? "Choose Folder..." : "Show Log";
+      vscode.window.showErrorMessage(errorText(e), button).then((choice) => {
         if (choice === "Show Log") app.log.show();
+        else if (choice) vscode.commands.executeCommand("reachWorkshop.locateTools");
       });
     }
   };
@@ -666,16 +656,16 @@ function activate(context) {
   cmd("reachWorkshop.showLog", () => app.log.show());
 
   cmd("reachWorkshop.locateTools", async () => {
-    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, title: "Choose the folder with mcp/rvt_mcp_server.py" });
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, title: "Choose the Reach Workshop folder (the one with setup.cmd in it)" });
     if (!picked || !picked[0]) return;
-    const dir = picked[0].fsPath;
-    if (!fs.existsSync(path.join(dir, SERVER_SCRIPT))) {
-      vscode.window.showErrorMessage(`${dir} doesn't contain ${SERVER_SCRIPT}.`);
+    const dir = toolsFolder.picked(picked[0].fsPath);
+    if (!dir) {
+      vscode.window.showErrorMessage(`${picked[0].fsPath} isn't the Reach Workshop folder. It's the one with setup.cmd in it.`);
       return;
     }
     await app.config().update("toolsFolder", dir, vscode.ConfigurationTarget.Global);
     app.refreshTrees();
-    vscode.window.showInformationMessage(`Reach Workshop will use the tools in ${dir}.`);
+    vscode.window.showInformationMessage(`Reach Workshop now uses ${dir}.`);
   });
 
   cmd("reachWorkshop.newProject", async (target) => {

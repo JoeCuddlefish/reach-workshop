@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -92,7 +92,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.4.5",
+          "title": "Reach Workshop 0.4.6",
           "icon": "media/reach.svg"
         }
       ]
@@ -364,7 +364,7 @@
       },
       {
         "command": "reachWorkshop.locateTools",
-        "title": "Locate ReachVariantTool AI Tools Folder...",
+        "title": "Locate Reach Workshop Folder...",
         "category": "Reach"
       },
       {
@@ -814,7 +814,7 @@
         "reachWorkshop.toolsFolder": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The folder you put the [Reach Workshop download](https://github.com/JoeCuddlefish/reach-workshop) in (it holds `mcp/rvt_mcp_server.py`). Leave empty to find it in the open folders."
+          "markdownDescription": "The folder you put the [Reach Workshop download](https://github.com/JoeCuddlefish/reach-workshop) in (it has `setup.cmd` in it). Leave empty to use the one that's open in VS Code, or the one setup ran in last."
         },
         "reachWorkshop.haloMapStudio": {
           "type": "string",

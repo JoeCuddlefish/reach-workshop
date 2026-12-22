@@ -14,6 +14,7 @@ const playlist = require("../lib/playlist");
 const { buildTree } = require("../lib/folderTree");
 const megalo = require("../lib/megaloLanguage");
 const updates = require("../lib/updates");
+const toolsFolder = require("../lib/toolsFolder");
 const { validate } = require("./miniValidator");
 
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, "..", "..", ".."));
@@ -415,6 +416,38 @@ async function main() {
       assert.ok(read("media/playlist-editor.js").includes(`NAME_LIMIT = ${playlist.NAME_LIMIT};`), "the editor has another limit");
       assert.strictEqual(JSON.parse(read("schemas/reach-playlist.schema.json")).properties.entries.items.properties.name.maxLength, playlist.NAME_LIMIT);
     });
+    await test("the Reach Workshop folder: the setting, then what's open, then where setup ran", () => {
+      const make = (...at) => {
+        const dir = path.join(tmp, "find", ...at);
+        fs.mkdirSync(path.join(dir, "mcp"), { recursive: true });
+        fs.writeFileSync(path.join(dir, toolsFolder.SERVER_SCRIPT), "");
+        return dir;
+      };
+      const [set, open, ran] = [make("set"), make("open"), make("zip", "Reach Workshop")];
+      const mine = path.join(tmp, "find", "my", "scripts");
+      fs.mkdirSync(mine, { recursive: true });
+      const real = process.env.USERPROFILE;
+      process.env.USERPROFILE = path.join(tmp, "find", "profile");
+      try {
+        assert.strictEqual(toolsFolder.find("", [mine]), null, "found without a note");
+        fs.mkdirSync(path.dirname(toolsFolder.noteFile()), { recursive: true });
+        fs.writeFileSync(toolsFolder.noteFile(), ran);
+        assert.strictEqual(toolsFolder.find("", [mine]), ran);
+        assert.strictEqual(toolsFolder.find("", []), ran, "with no folder open");
+        assert.strictEqual(toolsFolder.find(path.join(tmp, "gone"), [mine]), ran, "with a setting that's gone");
+        assert.strictEqual(toolsFolder.find("", [mine, open]), open);
+        assert.strictEqual(toolsFolder.find(set, [open]), set);
+        fs.writeFileSync(toolsFolder.noteFile(), path.join(tmp, "gone"));
+        assert.strictEqual(toolsFolder.find("", [mine]), null, "a note about a folder that's gone");
+      } finally {
+        process.env.USERPROFILE = real;
+      }
+      assert.strictEqual(toolsFolder.picked(ran), ran);
+      assert.strictEqual(toolsFolder.picked(path.dirname(ran)), ran, "the folder around it");
+      assert.strictEqual(toolsFolder.picked(mine), null);
+      assert.strictEqual(toolsFolder.picked(path.join(tmp, "find")), null, "more than one inside");
+    });
+
     await test("new versions: the newest release counts, once a day, and each version is told once", async () => {
       const state = new Map();
       state.update = async (k, v) => void state.set(k, v);

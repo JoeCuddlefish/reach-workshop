@@ -4,6 +4,7 @@ const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
 const projects = require("./project");
+const { MISSING } = require("./toolsFolder");
 const folderTree = require("./folderTree");
 
 const LOCATIONS = [
@@ -89,7 +90,7 @@ class BaseProvider {
     const item = new Item(e.message || String(e), vscode.TreeItemCollapsibleState.None);
     item.iconPath = new vscode.ThemeIcon("error");
     item.tooltip = e.message || String(e);
-    if (/tools folder|server/i.test(item.label)) item.command = { command: "reachWorkshop.locateTools", title: "Locate" };
+    if (e.code === MISSING || /server/i.test(item.label)) item.command = { command: "reachWorkshop.locateTools", title: "Locate" };
     return item;
   }
 }

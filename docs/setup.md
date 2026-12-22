@@ -6,7 +6,8 @@ Most people only need `setup.cmd`: double-click it, and press Enter when it asks
 
 ## What setup gets
 
-Everything goes inside this folder, so deleting the folder removes it. Only the VS Code extension is installed elsewhere.
+Everything goes inside this folder, so deleting the folder removes it. Only the VS Code extension is installed elsewhere, and
+`AppData\LocalLow\Reach Workshop` has a note that tells it where this folder is.
 
 | What | Where it goes | Needed for |
 |---|---|---|
@@ -69,7 +70,7 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | "There's no map on … here to start from" | Open that map in Forge and save it once. It can be empty. |
 | Load Game Variant isn't in the pause menu. | Start MCC with Easy Anti-Cheat off, and be in a custom game that uses the gametype. |
 | My folders are gone from VS Code. | Your files are safe, only the list is gone. Double-click **Reach Workshop** in its folder, and add the ones that are missing. |
-| VS Code says it can't find the tools folder. | Run **Reach: Locate ReachVariantTool AI Tools Folder…** and pick this folder. |
+| VS Code says it can't find the Reach Workshop folder. | Run `setup.cmd` again, for example after moving the folder. Or click **Choose Folder…** and pick this folder. |
 
 ## Options
 

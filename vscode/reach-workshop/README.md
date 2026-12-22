@@ -8,8 +8,8 @@ For **offline play with Easy Anti-Cheat off**. It only works on files; nothing r
 ## Setup
 
 The extension needs the rest of [Reach Workshop](https://github.com/JoeCuddlefish/reach-workshop#set-it-up): download it, and run `setup.cmd` in
-its folder. That folder is found by itself when it's open in VS Code, or next to a folder that is. Otherwise run
-**Reach: Locate ReachVariantTool AI Tools Folder…**.
+its folder. Setup tells the extension where that folder is. If you move it, run `setup.cmd` again, or run
+**Reach: Locate Reach Workshop Folder…**.
 
 A short guide opens with VS Code until you have a project. To see it again, run **Reach: Get Started**.
 

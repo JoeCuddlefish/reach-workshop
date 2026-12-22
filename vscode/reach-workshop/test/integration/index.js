@@ -64,6 +64,24 @@ async function run() {
     assert.ok(api.app.toolsFolder(), "tools folder not found");
   });
 
+  await test("finds its folder from setup's note when it isn't open in VS Code", async () => {
+    const tools = api.app.toolsFolder();
+    const { noteFile, MISSING } = require("../../lib/toolsFolder");
+    assert.ok(noteFile().startsWith(process.env.USERPROFILE), noteFile());
+    const set = (v) => api.app.config().update("toolsFolder", v, vscode.ConfigurationTarget.Global);
+    await set("");
+    try {
+      assert.throws(() => api.app.client(), (e) => e.code === MISSING);
+      fs.mkdirSync(path.dirname(noteFile()), { recursive: true });
+      fs.writeFileSync(noteFile(), tools);
+      assert.strictEqual(api.app.toolsFolder(), tools);
+      assert.ok((await api.app.client().call("mcc_read_strings", { path: cfg.reference })).title);
+    } finally {
+      fs.rmSync(noteFile(), { force: true });
+      await set(tools);
+    }
+  });
+
   await test("finds a project in the workspace", async () => {
     cfg.title = (await api.app.client().call("mcc_read_strings", { path: cfg.reference })).title;
     cfg.titleFile = projects.titleFileName(cfg.title);
