@@ -43,6 +43,7 @@ TITLE_OFFSET = 0x0C0        # content header (chdr) title, 128 UTF-16 code units
 DESCRIPTION_OFFSET = 0x1C0  # content header (chdr) description, 128 UTF-16 code units
 BROWSE_EXTENSIONS = (".bin", ".dat", ".mvar")   # the String Editor's file picker filter
 ALPHABETIZE_EXTENSIONS = (".mvar", ".bin")      # what its "Alphabetize Folder" renames
+FIRST = "!"  # sorts before letters, digits and brackets. In file names only: the game shows titles
 
 
 # --- protected files ---------------------------------------------------------------------
@@ -606,10 +607,12 @@ def _rename_all(moves):
 
 
 def alphabetize(folders, prefix="", dry_run=True):
-    """plan_alphabetize over several folders; with dry_run false, renames with one backup (undo with restore)."""
+    """plan_alphabetize over several folders; with dry_run false, renames with one backup (undo with restore).
+
+    prefix: for every folder, or a function that gives a folder's."""
     renames, skipped, ignored, moves = [], [], 0, []
     for folder in folders:
-        m, s, i = plan_alphabetize(folder, prefix)
+        m, s, i = plan_alphabetize(folder, prefix(folder) if callable(prefix) else prefix)
         moves += m
         skipped += s
         ignored += i

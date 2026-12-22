@@ -261,6 +261,18 @@ def fix():
     return {"fixed": [{"id": a, "now": p} for a, _, p in pairs], **changed}
 
 
+NAME_LIMIT = 15  # "Enter a name for your variant (Max 15 characters)", when MCC asks for an entry's name
+
+
+def _entry_name(n, name, title):
+    """An entry's name as MCC allows it. A given one must fit; without one, it's as much of the gametype's title as fits."""
+    if not name:
+        return title[:NAME_LIMIT].strip()
+    if len(name) > NAME_LIMIT:
+        raise ValueError(f"Entry {n}: the name \"{name}\" has {len(name)} characters. MCC allows {NAME_LIMIT}.")
+    return name
+
+
 def write(entries, mode_of=None):
     """Makes MCC's playlist these entries: [{name, gametype: path, maps: [path | {path, count}], mode?}]. Backs up the
     old file(s) first and writes every profile's file, once MCC is closed. mode_of(path) gives a gametype's mode (3 or 4)
@@ -287,7 +299,7 @@ def write(entries, mode_of=None):
         if not map_ids:
             raise ValueError(f"Entry {n} ({e.get('name') or g.stem}) needs at least one map.")
         mode = e.get("mode") or (mode_of(g) if mode_of else MODE_MATCHMAKING)
-        built.append({"variant_id": e.get("variant_id"), "name": e.get("name") or mcc_strings.read_strings(g)["title"],
+        built.append({"variant_id": e.get("variant_id"), "name": _entry_name(n, e.get("name"), mcc_strings.read_strings(g)["title"]),
                       "gametype_id": id_for_mcc_path(w[2]), "map_ids": map_ids, "tag": 0, "mode": mode})
     folders = profile_folders()
     if not folders:

@@ -45,7 +45,7 @@ and every result says which was used.
 ## Hot reload
 
 It works the way [Universal Gametype Editor](https://github.com/Sopitive/UniversalGametypeEditor) does: the gametype is converted to a bare `.mglo`
-file in `%USERPROFILE%\AppData\LocalLow\MCC\Temporary\HaloReach\HotReload`, and MCC reads it when the player picks Hot Reload. It refuses while MCC
+file in `%USERPROFILE%\AppData\LocalLow\MCC\Temporary\HaloReach\HotReload`, and MCC reads it when the player picks Load Game Variant and OK. It refuses while MCC
 and Easy Anti-Cheat are both running.
 
 ## Titles

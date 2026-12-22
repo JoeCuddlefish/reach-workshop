@@ -290,7 +290,7 @@ def rvt_create_project(variant, script_file=None, folder=None, name=None, settin
     # Where everything goes, and what is in the way: nothing is written until all of it is fine.
     project_file = home / (name + projects.PROJECT_SUFFIX)
     settings_out = home / (name + projects.SETTINGS_SUFFIX)
-    script_out = home / script.name if script else home / (name + ".megalo")
+    script_out = home / script.name if script else home / (name + ".lua")
     in_mcc = [f.resolve() for f in (config.builtin_folder("gametypes"), config.saved_folder("gametypes")) if f]
     stays = not mcc_strings.is_protected(source) and (source.parent in in_mcc or source.is_relative_to(home))
     gametype = source if stays else home / (name + ".bin")
@@ -578,7 +578,7 @@ def rvt_settings_schema(section=None):
              "hot reload folder.",
              {"type": "object", "properties": {
                  "variant": VARIANT_ARG,
-                 "script_file": {"type": "string", "description": "Path to the Megalo source (.megalo/.txt/.lua...)."},
+                 "script_file": {"type": "string", "description": "Path to the script (.lua, .rvt, .megalo, .txt...)."},
                  "script": {"type": "string", "description": "Alternatively, the Megalo source text."},
                  "settings": SETTINGS_ARG,
                  "settings_file": {"type": "string", "description": "Alternatively, a JSON file of settings to apply first."},
@@ -947,13 +947,14 @@ def _playlist_mode(path):
 
 @server.tool("mcc_set_playlist",
              "Replace MCC's Custom Games Browser playlist. `entries`: [{name, gametype: path, maps: [path or {path, "
-             "count}]}], in order; gametypes and maps must be in Built-in or Saved (My Files). A map with count 2 is picked "
+             "count}]}], in order; gametypes and maps must be in Built-in or Saved (My Files). `name` is what MCC shows, 15 characters "
+             "at most; without one it's the start of the gametype's title. A map with count 2 is picked "
              "twice as often. Backs up the old playlist first (mcc_restore_backup undoes). MCC saves its own copy over the file "
              "while it's open, so then the change waits (`waiting` in the result) and goes in by itself once MCC is closed: "
              "tell the user to close MCC completely, wait about 5 seconds, and open it again. Pass only `cancel_waiting` to drop a waiting one.",
              {"type": "object", "properties": {
                  "entries": {"type": "array", "items": {"type": "object", "properties": {
-                     "name": {"type": "string"},
+                     "name": {"type": "string", "maxLength": playlists.NAME_LIMIT},
                      "gametype": {"type": "string"},
                      "maps": {"type": "array", "items": {"anyOf": [
                          {"type": "string"},
@@ -985,7 +986,9 @@ def mcc_set_playlist(entries=None, cancel_waiting=False):
              "the given locations (default saved and built_in) for the given kinds (default both). Stock built-in files are "
              "never renamed. Repeat-safe: a second run changes nothing. When files share a title, the one already named "
              "after it (or else the oldest) keeps the plain name and the others get their last-saved date, e.g. "
-             "'Title 2026-12-19 1154.bin'. dry_run (default true) only returns the plan; a real run makes one backup "
+             "'Title 2026-12-19 1154.bin'. built_in_first puts ! in front of the file names of the user's own files in Built-in, "
+             "so they're listed before Saved ones; titles stay the same, and a run without it takes the ! away again. "
+             "dry_run (default true) only returns the plan; a real run makes one backup "
              "that mcc_restore_backup undoes. Each rename lists from_path/to_path, to update anything that points at a file.",
              {"type": "object", "properties": {
                  "locations": {"type": "array", "items": {"type": "string", "enum": ["saved", "built_in", "workspace"]},
@@ -993,9 +996,10 @@ def mcc_set_playlist(entries=None, cancel_waiting=False):
                  "kinds": {"type": "array", "items": {"type": "string", "enum": ["gametypes", "maps"]},
                            "default": ["gametypes", "maps"]},
                  "folders": {"type": "array", "items": {"type": "string"}, "description": "Extra folder paths to include."},
+                 "built_in_first": {"type": "boolean", "default": False},
                  "dry_run": {"type": "boolean", "default": True},
              }})
-def mcc_alphabetize(locations=("saved", "built_in"), kinds=("gametypes", "maps"), folders=None, dry_run=True):
+def mcc_alphabetize(locations=("saved", "built_in"), kinds=("gametypes", "maps"), folders=None, built_in_first=False, dry_run=True):
     targets = []
     for kind in kinds:
         found = _folders(kind)
@@ -1009,7 +1013,8 @@ def mcc_alphabetize(locations=("saved", "built_in"), kinds=("gametypes", "maps")
         targets.append(p)
     if not targets:
         raise ToolError("None of those folders were found on this PC.")
-    result = mcc_strings.alphabetize(targets, "", dry_run)
+    built_in = [f.resolve() for f in (config.locations(k).get("built_in") for k in ("gametypes", "maps")) if f] if built_in_first else []
+    result = mcc_strings.alphabetize(targets, lambda f: mcc_strings.FIRST if Path(f).resolve() in built_in else "", dry_run)
     result["folders"] = [str(t) for t in targets]
     if not dry_run and result.get("renamed"):
         _follow_renames(result, [(r["from_path"], r["to_path"]) for r in result["renames"]])

@@ -2,7 +2,7 @@
 
 UGE's hot reload is file-based: it converts a game variant .bin into a bare .mglo file and
 drops it at %USERPROFILE%/AppData/LocalLow/MCC/Temporary/HaloReach/HotReload/.mglo. The
-player then opens the pause menu in a custom game, clicks the hot reload button, and
+player then opens the pause menu in a custom game, clicks Load Game Variant, and
 presses OK. Nothing here reads or writes the game's memory.
 
 Hot reloading is for offline, EAC-off play only. As UGE checks for Easy Anti-Cheat before
@@ -29,7 +29,7 @@ MCC_PROCESS_NAME = "mcc-win64-shipping.exe"
 
 IN_GAME_STEPS = (
     "In MCC (launched with Easy Anti-Cheat OFF), start or join a custom game that uses this gametype, "
-    "open the pause menu, click the Hot Reload button, and press OK without changing anything."
+    "open the pause menu, click Load Game Variant, and press OK without changing anything."
 )
 
 

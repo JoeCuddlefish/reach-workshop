@@ -39,9 +39,9 @@ underneath, so you can switch between them.
 
 1. Download **ReachWorkshop.zip** from the [newest release](https://github.com/JoeCuddlefish/reach-workshop/releases) and extract it somewhere you'll keep it.
 2. Double-click **`setup.cmd`** in that folder. It shows what's ready and what's missing, and asks once before downloading anything.
-3. Open the folder in VS Code and click the Reach icon, or open it in your AI app.
+3. Double-click **Reach Workshop** (the file with the VS Code icon) in that folder, then click the Reach icon. Or open the folder in your AI app.
 
-**To update later,** double-click `setup.cmd` again. It offers the new version when there is one, and your own files stay.
+**To update later,** click **Update** when VS Code says there's a new version, or double-click `setup.cmd` again. It offers the new version when there is one, and your own files stay.
 
 Setting it up without `setup.cmd`, other AI apps, and fixes for common problems: **[docs/setup.md](docs/setup.md)**.
 
@@ -49,8 +49,8 @@ Setting it up without `setup.cmd`, other AI apps, and fixes for common problems:
 
 ### In VS Code
 
-1. Open the folder, then click the Reach icon on the left. A short guide opens.
-2. Add a folder for your scripts. An empty one is fine.
+1. Double-click **Reach Workshop** in its folder, then click the Reach icon on the left. A short guide opens.
+2. Add a folder for your scripts. An empty one is fine. That file remembers it: double-click it next time, and everything is back.
 3. Click **New Project from a Gametype** and pick one to start from, such as Slayer. Or link a script you already have.
 4. Edit the script and the settings, then click **Build and Hot Reload**, or press **F5**.
 
@@ -60,7 +60,7 @@ Your maps, playlists and backups are in the same sidebar. More in the [extension
 
 1. Start MCC with Easy Anti-Cheat off, and start a custom game with your gametype.
 2. Press **F5** in VS Code, or ask the AI to hot reload it.
-3. In the game: pause menu → **Hot Reload** → **OK**.
+3. In the game: pause menu → **Load Game Variant** → **OK**.
 
 ### With AI
 

@@ -128,6 +128,24 @@ try:
     code, out = run(home, "--yes")
     check(code == 0 and "the newest version" in out and "Updating" not in out, "running it again: nothing to update", out)
 
+    print("[the file that opens it in VS Code]")
+    file = home / "Reach Workshop.code-workspace"
+    check(not file.exists(), "isn't made without VS Code")
+    wanted = json.loads((home / "vscode/reach-workshop/package.json").read_text(encoding="utf-8"))["version"]
+    (tmp / "vs code").mkdir()
+    (tmp / "vs code/code.cmd").write_text(f"@echo joecuddlefish.reach-workshop@{wanted}\n", encoding="utf-8")
+    path = env["PATH"]
+    env["PATH"] = os.pathsep.join([path, str(tmp / "vs code")])
+    code, out = run(home, "--check")
+    check(not file.exists() and "Open this folder. Then" in out, "--check doesn't make it", out)
+    code, out = run(home, "--yes")
+    check(code == 0 and file.is_file() and json.loads(file.read_text(encoding="utf-8")) == {"folders": [{"path": "."}]} and 'double-click "Reach Workshop"' in out,
+          "setup makes it, and says to double-click it", out)
+    file.write_text('{"folders": [{"path": "."}, {"path": "C:/My scripts"}]}', encoding="utf-8")
+    code, out = run(home, "--yes")
+    check(code == 0 and "My scripts" in file.read_text(encoding="utf-8"), "folders people added stay in it when setup runs again", out)
+    env["PATH"] = path
+
     print("[when it can't or shouldn't]")
     home = installed("git copy")
     (home / ".git").mkdir()

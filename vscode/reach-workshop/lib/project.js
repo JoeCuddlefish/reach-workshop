@@ -40,13 +40,18 @@ function load(file) {
   };
 }
 
-/** A file-name-safe version of a title. */
 /** The file name the AI tools and Alphabetize give a gametype with this title (empty if none is usable). */
 function titleFileName(title) {
   const clean = String(title).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").trim().replace(/\.+$/, "");
   return clean ? clean + ".bin" : "";
 }
 
+/** The file in a folder that already has this name, also if Alphabetize put ! in front of it ("" if there's none). */
+function nameTaken(folder, name) {
+  return [name, "!" + name].find((n) => fs.existsSync(path.join(folder, n))) || "";
+}
+
+/** A file-name-safe version of a title. */
 function safeName(name) {
   const cleaned = String(name)
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "")
@@ -93,7 +98,7 @@ function retarget(file, renames) {
  * Creates a project folder for a gametype:
  *   <folder>/<name>/<name>.reach.json        the project
  *   <folder>/<name>/base/<original>.bin      a copy of the gametype, never changed
- *   <folder>/<name>/<name>.megalo            its script, decompiled
+ *   <folder>/<name>/<name>.lua               its script, decompiled (.lua, as people name RVT scripts: "megalo" is the official tools' language)
  *   <folder>/<name>/<name>.reach-settings.json  its settings
  *   <folder>/<name>/<name>.bin               the build output (written by Build)
  * `client` is an McpClient. Returns the loaded project.
@@ -106,7 +111,7 @@ async function create(client, { source, folder, name, inlineIfs }) {
   fs.mkdirSync(path.join(dir, "base"), { recursive: true });
   const base = path.join(dir, "base", path.basename(source));
   fs.copyFileSync(source, base);
-  const script = path.join(dir, name + ".megalo");
+  const script = path.join(dir, name + ".lua");
   const settings = path.join(dir, name + SETTINGS_SUFFIX);
   await client.call("rvt_decompile", { variant: base, output_file: script });
   await client.call("rvt_get_settings", { variant: base, save_to: settings });
@@ -215,4 +220,4 @@ function neighbourGametype(script) {
 
 module.exports = {
   neighbourGametype,
-  titleFileName, load, create, link, retarget, portable, samePath, safeName, matchScore, rankGametypes, nameWords, PROJECT_SUFFIX, SETTINGS_SUFFIX };
+  titleFileName, nameTaken, load, create, link, retarget, portable, samePath, safeName, matchScore, rankGametypes, nameWords, PROJECT_SUFFIX, SETTINGS_SUFFIX };

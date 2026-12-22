@@ -36,8 +36,9 @@ A script can only use the options, traits, stats, widgets and Forge labels its g
 gametype gets whatever the script uses.
 
 **Write the script.** You get suggestions, hover help, F12 to go to where a name is made, and errors underlined when you save. The status bar
-shows how much of the script limits is used. Works with or without Unfunkable's
-[Reach Variant Tool](https://marketplace.visualstudio.com/items?itemName=unfunkable.reachvarianttool) extension.
+shows how much of the script limits is used. You can keep Unfunkable's
+[Reach Variant Tool](https://marketplace.visualstudio.com/items?itemName=unfunkable.reachvarianttool) extension installed: scripts use Reach
+Workshop's suggestions and colors.
 
 **Change settings** with **Edit Settings** (the gearwheel): every setting as a form, with search. For a project it edits the settings file, and
 the next build applies it. For a gametype on its own, choose **Save to Gametype**. **Set to me** makes you the author in MCC.
@@ -47,7 +48,7 @@ the next build applies it. For a gametype on its own, choose **Save to Gametype*
 | | |
 |---|---|
 | **Build** (Ctrl+Shift+B) | Puts the script and settings in the gametype. |
-| **Build and Hot Reload** (F5) | Also sends it to MCC. Then in the game: pause menu → **Hot Reload** → **OK**. |
+| **Build and Hot Reload** (F5) | Also sends it to MCC. Then in the game: pause menu → **Load Game Variant** → **OK**. |
 | **Restore an Earlier Build…** (right-click a project) | Puts back an older gametype with the script and settings that made it. |
 | **Make Forge Copy…** (right-click a gametype) | A one-time Forge version, separate from then on. |
 
@@ -67,7 +68,7 @@ Object names, pictures and 3D editing use Sopitive's [Halo Map Studio](https://g
 
 - **Titles and descriptions:** a map's are on its page (**Edit Title and Description**), a gametype's on the first page of **Edit Settings**. **Repair** fixes files that older String Editor versions damaged.
 - **Alphabetize** (the sort button) renames files to match their titles, because MCC sorts by file name. It shows every rename first, can be
-  undone, and can run by itself.
+  undone, and can run by itself. Your own Built-in files get a `!` in front, so they're listed before Saved ones.
 - **Playlists:** click **In MCC now** to change what MCC plays, or make your own and choose **Make Current in MCC**. While MCC is open, changes
   wait and go in when it closes. **Fix Renamed Files** repairs entries lost to renames.
 
@@ -82,7 +83,7 @@ A project is a small `<name>.reach.json` file next to the script:
 ```json
 {
   "variant": "base/My Gametype.bin",
-  "script": "my_gametype.megalo",
+  "script": "my_gametype.lua",
   "settings": "My Gametype.reach-settings.json",
   "output": "My Gametype.bin",
   "inline_ifs": false
@@ -107,6 +108,7 @@ and checking of its own.
 | `reachWorkshop.excludeFolders` | `build`, `dist`, `node_modules`… | Folder names left out of the lists. |
 | `reachWorkshop.autoAlphabetize` | `null` (asks once) | Keep file names matching titles. |
 | `reachWorkshop.alphabetizeFolders` | all four | Which folders Alphabetize covers. |
+| `reachWorkshop.builtInFirst` | `true` | Alphabetize puts `!` in front of your own Built-in files' names, to list them before Saved ones. |
 | `reachWorkshop.defaultGametype` | `slayer_054.bin` | What **Default settings** copies for a new gametype. |
 
 ## Credits

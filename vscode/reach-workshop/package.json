@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -39,6 +39,11 @@
     "onCustomEditor:reachWorkshop.overviewEditorBin"
   ],
   "contributes": {
+    "configurationDefaults": {
+      "files.associations": {
+        "*.rvt": "megalo"
+      }
+    },
     "languages": [
       {
         "id": "megalo",
@@ -87,7 +92,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.4.2",
+          "title": "Reach Workshop 0.4.3",
           "icon": "media/reach.svg"
         }
       ]
@@ -136,6 +141,17 @@
             "completionEvents": [
               "onCommand:reachWorkshop.addWorkspaceFolder",
               "onContext:reachWorkshop.hasFolder"
+            ]
+          },
+          {
+            "id": "workspace",
+            "title": "Save your workspace",
+            "description": "One file opens all your folders again, and remembers the ones you add later. If you opened VS Code with the **Reach Workshop** file, this is already done.\n[Save Workspace](command:workbench.action.saveWorkspaceAs)",
+            "media": {
+              "markdown": "media/walkthrough/workspace.md"
+            },
+            "completionEvents": [
+              "onContext:reachWorkshop.workspaceSaved"
             ]
           },
           {
@@ -852,6 +868,11 @@
           "default": null,
           "markdownDescription": "Keep map and gametype file names matching their titles (MCC lists them by file name), in the folders chosen in `#reachWorkshop.alphabetizeFolders#`. Checked when VS Code opens, when you refresh, and after you build, copy or retitle into MCC. Stock and Recents files are never renamed; every rename is backed up. `null` asks once."
         },
+        "reachWorkshop.builtInFirst": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When files are renamed to match their titles, put `!` in front of the file names of your own **Built-in** maps and gametypes, so MCC lists them before your Saved ones. Titles don't change. Turn it off, and the next rename takes the `!` away."
+        },
         "reachWorkshop.alphabetizeFolders": {
           "type": "array",
           "uniqueItems": true,
@@ -882,6 +903,11 @@
           "type": "string",
           "default": "slayer_054.bin",
           "markdownDescription": "What **Default settings** copies when you make a new gametype: a file name in MCC's Built-in folder (stock Slayer, `slayer_054.bin`, by default) or a full path to any gametype."
+        },
+        "reachWorkshop.checkForUpdates": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check GitHub for a new version of Reach Workshop, at most once a day, and tell you once when there is one."
         },
         "reachWorkshop.sounds": {
           "type": "boolean",

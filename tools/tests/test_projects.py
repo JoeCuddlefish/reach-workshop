@@ -80,7 +80,7 @@ try:
     own = built_in / "In MCC.bin"
     shutil.copyfile(stock, own)
     err, r = client.call("rvt_create_project", variant=str(own), folder=str(tmp / "linked"), name="In MCC")
-    check(not err and Path(r["gametype"]) == own and sorted(files(tmp / "linked")) == ["In MCC.megalo", "In MCC.reach-settings.json", "In MCC.reach.json"],
+    check(not err and Path(r["gametype"]) == own and sorted(files(tmp / "linked")) == ["In MCC.lua", "In MCC.reach-settings.json", "In MCC.reach.json"],
           "in MCC's folder: linked where it is, script decompiled")
     err, r = client.call("rvt_create_project", variant=stock.name, folder=str(tmp / "from stock"))
     check(not err and Path(r["gametype"]) == (tmp / "from stock" / "from stock.bin").resolve(), "a stock gametype: copied, never built over")

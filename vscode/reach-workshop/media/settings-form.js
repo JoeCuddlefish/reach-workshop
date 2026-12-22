@@ -1081,7 +1081,7 @@
     const buttons = el("div", { class: "buttons" });
     const button = (text, msg, cls, extra) => el("button", Object.assign({ type: "button", class: cls || "", text, onclick: () => send(msg) }, extra || {}));
     const sep = () => el("span", { class: "sep" });
-    const buildButtons = () => [button("Build + Hot Reload", { type: "buildAndHotReload" }, S.mode === "file" ? "primary" : "", { title: "Build, then send it to MCC (pause menu → Hot Reload in game)" }), button("Build", { type: "build" }, "", { title: "Apply the settings and compile the script into the gametype" })];
+    const buildButtons = () => [button("Build + Hot Reload", { type: "buildAndHotReload" }, S.mode === "file" ? "primary" : "", { title: "Build, then send it to MCC (in the game: pause menu → Load Game Variant)" }), button("Build", { type: "build" }, "", { title: "Apply the settings and compile the script into the gametype" })];
     const exportButton = () => button("Export (for RVT)…", { type: "export" }, "", { title: "Save these settings as a JSON file that ReachVariantTool can import" });
     if (S.mode === "file") {
       note.textContent = `Changes save to ${S.fileName} automatically, keeping its comments. ` + (S.project ? "Build puts them and the script into the gametype; Build + Hot Reload also sends it to MCC." : "This file isn't part of a project, so nothing builds with it yet.");

@@ -10,8 +10,10 @@ const schema = require("../lib/schema");
 const jsonPath = require("../lib/jsonPath");
 const projects = require("../lib/project");
 const listing = require("../lib/listing");
+const playlist = require("../lib/playlist");
 const { buildTree } = require("../lib/folderTree");
 const megalo = require("../lib/megaloLanguage");
+const updates = require("../lib/updates");
 const { validate } = require("./miniValidator");
 
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, "..", "..", ".."));
@@ -403,6 +405,39 @@ async function main() {
       assert.deepStrictEqual(await on.namesFor({ exe: "x", haloreach: tmp, mapId: 1 }), { names: null, why: "no-map" });
     });
 
+    await test("playlists: an entry's name has 15 characters at most, as in MCC", () => {
+      const entry = (name) => ({ entries: [{ name, gametype: "Built-in/a.bin", maps: [{ map: "Built-in/a.mvar", count: 1 }] }] });
+      assert.deepStrictEqual(playlist.problems(entry("Fifteen letters"), () => true), []);
+      assert.ok(/16 characters. MCC allows 15/.test(playlist.problems(entry("Sixteen letters!"), () => true)[0].message));
+      assert.strictEqual(playlist.shortName("Fifteen letters and more"), "Fifteen letters");
+      assert.strictEqual(playlist.shortName("Two words and so on"), "Two words and s");
+      const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+      assert.ok(read("media/playlist-editor.js").includes(`NAME_LIMIT = ${playlist.NAME_LIMIT};`), "the editor has another limit");
+      assert.strictEqual(JSON.parse(read("schemas/reach-playlist.schema.json")).properties.entries.items.properties.name.maxLength, playlist.NAME_LIMIT);
+    });
+    await test("new versions: the newest release counts, once a day, and each version is told once", async () => {
+      const state = new Map();
+      state.update = async (k, v) => void state.set(k, v);
+      const get0 = state.get.bind(state);
+      state.get = (k, d) => (state.has(k) ? get0(k) : d);
+      let tags = ["v0.4.2-beta.1", "v0.10.0-beta.1", "v0.9.9", "notes"];
+      let asked = 0;
+      const get = async () => (asked++, { ok: true, json: async () => tags.map((tag_name) => ({ tag_name })) });
+      const t0 = Date.now();
+      const found = await updates.due(state, "0.4.3", { get, now: t0 });
+      assert.strictEqual(found.name, "0.10.0");
+      assert.ok(found.url.endsWith("/reach-workshop/releases/tag/v0.10.0-beta.1"), found.url);
+      assert.strictEqual(await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY / 2 }), null);
+      assert.strictEqual(asked, 1, "asked twice in a day");
+      assert.strictEqual(await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY * 2 }), null, "told twice");
+      tags = ["v0.11.0-beta.1"];
+      assert.strictEqual(await updates.due(state, "0.11.0", { get, now: t0 + updates.DAY * 4 }), null, "told about the version it is");
+      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY * 6 })).name, "0.11.0");
+      const offline = async () => { throw new Error("offline"); };
+      await assert.rejects(updates.due(state, "0.4.3", { get: offline, now: t0 + updates.DAY * 8 }), /offline/);
+      tags = ["v0.12.0"];
+      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY * 8 + 1 })).name, "0.12.0", "a failed check counted as today's");
+    });
     await test("F5 and Ctrl+Shift+B work from the sidebar too, not only with the cursor in the script", () => {
       const { keybindings } = require("../package.json").contributes;
       for (const key of ["f5", "ctrl+shift+b"]) {

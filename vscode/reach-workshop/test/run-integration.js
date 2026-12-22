@@ -60,11 +60,17 @@ const config = {
 const configFile = path.join(root, "config.json");
 fs.writeFileSync(configFile, JSON.stringify(config));
 
+// A stand-in for Unfunkable's extension, which has .rvt files too: scripts must still open as ours.
+const other = path.join(root, "unfunkable");
+fs.mkdirSync(other);
+fs.writeFileSync(path.join(other, "package.json"), JSON.stringify({ name: "reachvarianttool", publisher: "unfunkable", version: "0.5.0", engines: { vscode: "^1.75.0" }, contributes: { languages: [{ id: "rvt", extensions: [".rvt"] }] } }));
+
 const args = [
   dirs.workspace,
   `--user-data-dir=${dirs["user-data"]}`,
   `--extensions-dir=${dirs.extensions}`,
   `--extensionDevelopmentPath=${EXT}`,
+  `--extensionDevelopmentPath=${other}`,
   `--extensionTestsPath=${path.join(EXT, "test", "integration", "index.js")}`,
   "--disable-workspace-trust",
   "--skip-welcome",
@@ -82,6 +88,14 @@ proc.on("exit", (code) => {
   const failed = code !== 0 || /FAIL/.test(out);
   console.log(failed ? `failed (VS Code exit code ${code})` : "all passed");
   unlinkMaps(); // before the folder is deleted, so nothing can reach through it
-  if (!failed) fs.rmSync(root, { recursive: true, force: true });
+  // The playlist test's helper, which waits for MCC to close, stops a few seconds after it's cancelled. Until then it has a file open.
+  for (let tries = 0; !failed && fs.existsSync(root); tries++) {
+    try {
+      fs.rmSync(root, { recursive: true, force: true });
+    } catch (e) {
+      if (tries >= 60) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
   process.exit(failed ? 1 : 0);
 });

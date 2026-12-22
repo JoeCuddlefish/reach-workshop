@@ -6,6 +6,7 @@
 /vscode/reach-workshop/dist/
 
 # Made while using the tools
+/*.code-workspace
 /workspace/
 /backups/
 /test/

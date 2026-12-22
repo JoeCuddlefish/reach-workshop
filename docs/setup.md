@@ -20,7 +20,12 @@ download the `.vsix` from the [latest release](https://github.com/JoeCuddlefish/
 
 ## VS Code
 
-Open this folder in VS Code, then click the Reach icon on the left. Your own scripts can be in any folder: add it with **Add Folder to Workspace**.
+Double-click **Reach Workshop** (`Reach Workshop.code-workspace`, made by setup) in this folder, then click the Reach icon on the left. Your own scripts
+can be in any folder: add it with **Add Folder to Workspace**. The file remembers every folder you add, so it opens them all again next time. In VS Code,
+**File > Open Workspace from File…** does the same.
+
+If you opened VS Code another way, save your folders once with **File > Save Workspace As…**. Without that, VS Code forgets them when you open another folder.
+
 If you installed VS Code after running setup, run setup again to get the extension.
 
 ## Connect an AI app
@@ -62,7 +67,8 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | The AI doesn't have the tools. | Restart the AI app, or reconnect its `rvt` server. It only reads the list when it starts. |
 | A new map or gametype isn't in the game. | Built-in ones show up when you leave the menu and come back. Saved ones need MCC to restart. |
 | "There's no map on … here to start from" | Open that map in Forge and save it once. It can be empty. |
-| Hot Reload isn't in the pause menu. | Start MCC with Easy Anti-Cheat off, and be in a custom game that uses the gametype. |
+| Load Game Variant isn't in the pause menu. | Start MCC with Easy Anti-Cheat off, and be in a custom game that uses the gametype. |
+| My folders are gone from VS Code. | Your files are safe, only the list is gone. Double-click **Reach Workshop** in its folder, and add the ones that are missing. |
 | VS Code says it can't find the tools folder. | Run **Reach: Locate ReachVariantTool AI Tools Folder…** and pick this folder. |
 
 ## Options
@@ -80,12 +86,13 @@ Set these as environment variables if the defaults don't suit you.
 
 ## Updating
 
-Double-click `setup.cmd` and press Enter when it offers the new version. It downloads the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases),
+VS Code tells you once when there's a new version: click **Update**. Or double-click `setup.cmd`. Then press Enter when it offers the new version. It downloads the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases),
 replaces Reach Workshop's own files, and updates the VS Code extension and the script reference. Then reload VS Code and start a new AI chat.
 
 - Your gametypes, scripts, `workspace` and `backups` stay as they are. Files it replaces are copied to `backups` first, in case you had changed one.
 - If the update can't finish, everything is put back.
 - In a Git copy, it leaves the files alone: use `git pull`, then run setup.
+- VS Code asks GitHub for the list of releases at most once a day, and sends nothing about you. To turn it off: `reachWorkshop.checkForUpdates`.
 - **From 0.3.0 or older**, get the new version once by hand, because those versions can't update themselves: download
   [ReachWorkshop.zip](https://github.com/JoeCuddlefish/reach-workshop/releases), extract it to a new folder, and run its `setup.cmd`.
 

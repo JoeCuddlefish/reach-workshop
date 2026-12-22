@@ -79,6 +79,21 @@ try:
     check(r["waiting"] is False and names(call("mcc_read_playlist")) == ["one.mvar"], "written at once")
     old = playlist.read_text(encoding="utf-8")
 
+    print("\n[names: MCC allows 15 characters]")
+    titled = built_in / "game_variants" / "long title.bin"
+    shutil.copyfile(gametype, titled)
+    call("mcc_set_strings", path=str(titled), title="Fifteen letters and more")
+    entry = lambda name: [{"gametype": str(titled), "maps": [str(maps / "one.mvar")], **({"name": name} if name else {})}]
+    call("mcc_set_playlist", entries=entry("Fifteen letters"))
+    check(call("mcc_read_playlist")["entries"][0]["name"] == "Fifteen letters", "15 characters go in")
+    err, v = client.call("mcc_set_playlist", entries=entry("Sixteen letters!"))
+    check(err and "MCC allows 15" in str(v), "16 don't, and it says why")
+    call("mcc_set_playlist", entries=entry(None))
+    check(call("mcc_read_playlist")["entries"][0]["name"] == "Fifteen letters", "without a name, it's the start of the gametype's title")
+    titled.unlink()
+    send("one")
+    old = playlist.read_text(encoding="utf-8")
+
     print("\n[MCC open]")
     mcc.write_text("")
     r = send("two")
@@ -125,6 +140,30 @@ try:
     check("playlist_waiting" in r and names(call("mcc_read_playlist")["waiting"]) == ["one.mvar"], "a restored playlist waits too")
     mcc.unlink()
     check(names(call("mcc_read_playlist")) == ["one.mvar"], "reading it after MCC closed puts it in place at once")
+
+    print("\n[Built-in files first]")
+    games, builtin_maps = built_in / "game_variants", built_in / "map_variants"
+    shutil.copyfile(stock_g[0], games / "mine.bin")
+    call("mcc_set_strings", path=str(games / "mine.bin"), title="Zebra Tag")
+    shutil.copyfile(maps / "one.mvar", builtin_maps / "mine.mvar")
+    call("mcc_set_strings", path=str(builtin_maps / "mine.mvar"), title="[Z] Arena")
+    call("mcc_set_playlist", entries=[{"name": "Mine", "gametype": str(games / "mine.bin"), "maps": [str(builtin_maps / "mine.mvar")]}])
+    listed = lambda: (sorted(f.name for f in games.iterdir()), sorted(f.name for f in builtin_maps.iterdir()))
+    before = listed()
+    folders = [str(games), str(builtin_maps), str(maps)]
+    r = call("mcc_alphabetize", locations=[], folders=folders, built_in_first=True, dry_run=False)
+    check((games / "!Zebra Tag.bin").is_file() and (builtin_maps / "![Z] Arena.mvar").is_file(), "your own Built-in files get ! in front")
+    check(all((games / g.name).is_file() for g in stock_g), "the game's own files keep their names")
+    check(not any(f.name.startswith("!") for f in maps.iterdir()), "Saved ones don't get it")
+    everything = [f for d in (games, builtin_maps, maps) for f in d.iterdir()]
+    check(all(f.name.startswith("!") for f in sorted(everything, key=lambda f: f.name.lower())[:2]), "so they sort before everything else")
+    check(names(call("mcc_read_playlist")) == ["![Z] Arena.mvar"] and not call("mcc_read_playlist").get("missing"), "the playlist follows")
+    check(call("mcc_alphabetize", locations=[], folders=folders, built_in_first=True)["renames"] == [], "a second run changes nothing")
+    off = call("mcc_alphabetize", locations=[], folders=folders, dry_run=False)
+    check((games / "Zebra Tag.bin").is_file() and (builtin_maps / "[Z] Arena.mvar").is_file(), "without the option, the ! goes away again")
+    call("mcc_restore_backup", backup_id=off["backup"])
+    call("mcc_restore_backup", backup_id=r["backup"])
+    check(listed() == before, "all of it can be undone")
 finally:
     mcc.unlink(missing_ok=True)
     waiting.unlink(missing_ok=True)

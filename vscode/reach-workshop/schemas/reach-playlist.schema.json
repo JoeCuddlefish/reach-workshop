@@ -11,7 +11,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "description": "The entry's name in MCC." },
+          "name": { "type": "string", "maxLength": 15, "description": "The entry's name in MCC: 15 characters at most." },
           "gametype": { "type": "string", "pattern": "^(Built-in|Saved)/[^/\\\\]+\\.bin$", "description": "\"Built-in/<file>.bin\" or \"Saved/<file>.bin\"." },
           "maps": {
             "type": "array",

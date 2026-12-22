@@ -6,4 +6,4 @@
 
 ## In the game
 
-With Easy Anti-Cheat off and a custom game running: press **F5** here, then open the pause menu in the game and choose **Hot Reload**.
+With Easy Anti-Cheat off and a custom game running: press **F5** here, then open the pause menu in the game and choose **Load Game Variant**, then **OK**.

@@ -113,7 +113,7 @@ Anyone else's gametype is left alone. For one made earlier, or by another tool:
 Only ever use the user's own XUID. Never copy one from a downloaded file: MCC would show that person as the author. The "UNTRUSTED
 FILE" warning stays: it's about signing, not the author. Map variants (`.mvar`) probably work the same way, but that hasn't been tested.
 
-`rvt_hot_reload` writes a file. The user then picks Hot Reload in MCC's pause menu.
+`rvt_hot_reload` writes a file. The user then picks Load Game Variant in MCC's pause menu, and OK without changing the name.
 
 ## Playlists: MCC must be closed
 
@@ -125,6 +125,7 @@ in the file less than two minutes after a write.)
   is closed. No script of your own is needed, and the chat can end.
 - When a result says `waiting`, tell the user: close MCC completely, wait about 5 seconds, open it again.
 - To switch between a few maps or gametypes without closing MCC, the user can pick the entry on MCC's Create Match screen and use Edit.
+- An entry's name can have 15 characters, MCC's own limit. Leave it out to get the start of the gametype's title.
 - Never write `PlaylistVariants.json` yourself.
 
 ## How map files work

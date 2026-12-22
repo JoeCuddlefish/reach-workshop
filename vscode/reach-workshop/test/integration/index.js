@@ -74,10 +74,46 @@ async function run() {
   });
 
   let scriptDoc;
-  await test("opens .megalo files as Megalo", async () => {
+  await test("opens a new project's script (.lua) as Megalo", async () => {
     scriptDoc = await vscode.workspace.openTextDocument(project.script);
     await vscode.window.showTextDocument(scriptDoc);
-    assert.strictEqual(scriptDoc.languageId, "megalo");
+    await waitFor("the language switch", () => scriptDoc.languageId === "megalo", 10000);
+    await waitFor("its project in the status bar", () => (api.app.status.text || "").includes(project.name), 5000); // set together with the rocket button
+  });
+
+  await test("comes before Unfunkable's extension, unless someone picks its language", async () => {
+    assert.ok(vscode.extensions.getExtension("unfunkable.reachvarianttool") && (await vscode.languages.getLanguages()).includes("rvt"), "the stand-in isn't there");
+    const file = path.join(ws, "theirs.rvt");
+    fs.writeFileSync(file, "for each player do\nend\n");
+    let doc = await vscode.workspace.openTextDocument(file);
+    assert.strictEqual(doc.languageId, "megalo");
+    doc = await vscode.languages.setTextDocumentLanguage(doc, "rvt");
+    await sleep(500);
+    assert.strictEqual(doc.languageId, "rvt");
+    fs.unlinkSync(file);
+  });
+
+  await test("tells you once when a new version is out, and not when that's turned off", async () => {
+    const w = vscode.window, original = w.showInformationMessage, settings = vscode.workspace.getConfiguration("reachWorkshop");
+    const said = [];
+    const day = 24 * 60 * 60 * 1000;
+    let asked = 0;
+    const get = async () => (asked++, { ok: true, json: async () => [{ tag_name: "v99.0.0-beta.1" }] });
+    w.showInformationMessage = async (text, ...buttons) => void said.push([text, ...buttons]);
+    try {
+      await settings.update("checkForUpdates", false, vscode.ConfigurationTarget.Global);
+      await api.checkForUpdate({ get });
+      assert.strictEqual(asked, 0);
+      await settings.update("checkForUpdates", undefined, vscode.ConfigurationTarget.Global);
+      await api.checkForUpdate({ get });
+      await api.checkForUpdate({ get });
+      await api.checkForUpdate({ get, now: Date.now() + 2 * day });
+      assert.strictEqual(asked, 2);
+      assert.strictEqual(said.length, 1, JSON.stringify(said));
+      assert.ok(/99\.0\.0 is out/.test(said[0][0]) && said[0].includes("Update") && said[0].includes("What's New"), JSON.stringify(said));
+    } finally {
+      w.showInformationMessage = original;
+    }
   });
 
   await test("opens .lua files that hold Megalo as Megalo", async () => {
@@ -522,7 +558,7 @@ async function run() {
     });
     assert.ok(names.includes("some script.lua"), names.join(", "));
     assert.ok(!names.includes("real lua.lua"), "plain Lua listed");
-    assert.ok(!names.some((n) => /Integration Test\.megalo/.test(n)), "a linked script listed");
+    assert.ok(!names.some((n) => /Integration Test\.lua/.test(n)), "a linked script listed");
   });
 
   await test("Link suggests a gametype, builds over the one picked without asking more, and keeps settings in a file", async () => {
@@ -828,6 +864,38 @@ async function run() {
     assert.ok(projects.samePath(p.output, path.join(folder, cfg.titleFile)), `project output: ${p.output}`);
     const again = await vscode.commands.executeCommand("reachWorkshop.alphabetize", { folders: [folder], confirm: true });
     assert.strictEqual(again.renamed, 0, "a second run renamed something");
+  });
+
+  await test("Alphabetize can put your Built-in files first, and take that back", async () => {
+    const w = vscode.window, orig = { pick: w.showQuickPick, warn: w.showWarningMessage, info: w.showInformationMessage };
+    const before = fs.readdirSync(cfg.builtIn).sort();
+    const stock = before.filter((n) => /_054\.bin$/.test(n));
+    const mine = path.join(cfg.builtIn, "First Test.bin");
+    fs.copyFileSync(cfg.reference, mine);
+    const seen = [];
+    const go = async (first) => {
+      w.showQuickPick = async (items) => { seen.push(items); return items.filter((i) => (i.entry && i.entry.scope.id === "built_in-gametypes") || (i.first && first)); };
+      w.showWarningMessage = async (m, o, once) => { seen.push(o.detail); return once; };
+      w.showInformationMessage = async () => undefined;
+      try { return await vscode.commands.executeCommand("reachWorkshop.alphabetize"); } finally { Object.assign(w, { showQuickPick: orig.pick, showWarningMessage: orig.warn, showInformationMessage: orig.info }); }
+    };
+    try {
+      const on = await go(true);
+      assert.ok(seen[0].some((i) => i.first && i.picked), "not offered, or not on by default");
+      const moved = on.renames.find((r) => r.from === "First Test.bin");
+      assert.ok(moved && moved.to.startsWith("!"), JSON.stringify(on.renames).slice(0, 300));
+      const now = fs.readdirSync(cfg.builtIn);
+      assert.ok(stock.every((n) => now.includes(n)), "a stock file was renamed");
+      assert.strictEqual(projects.nameTaken(cfg.builtIn, moved.to.slice(1)), moved.to);
+      const off = await go(false);
+      assert.ok(off.renames.length && !fs.readdirSync(cfg.builtIn).some((n) => n.startsWith("!")), "the ! stayed");
+      await api.app.client().call("mcc_restore_backup", { backup_id: off.backup });
+      await api.app.client().call("mcc_restore_backup", { backup_id: on.backup });
+      fs.unlinkSync(mine);
+      assert.deepStrictEqual(fs.readdirSync(cfg.builtIn).sort(), before);
+    } finally {
+      for (const k of ["builtInFirst", "alphabetizeFolders"]) await vscode.workspace.getConfiguration("reachWorkshop").update(k, undefined, vscode.ConfigurationTarget.Global);
+    }
   });
 
   await test("Make Forge Copy makes a separate Forge gametype; builds of the original leave it alone", async () => {

@@ -42,6 +42,7 @@ RUNTIME = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
 RELEASES = "https://api.github.com/repos/JoeCuddlefish/reach-workshop/releases?per_page=20"
 RELEASE_ZIP = "https://github.com/JoeCuddlefish/reach-workshop/archive/refs/tags/{tag}.zip"
+WORKSPACE = ROOT / "Reach Workshop.code-workspace"
 UPDATED_FROM = "REACH_SETUP_UPDATED_FROM"  # set for the new version's setup, when the old one starts it after an update
 ERRORS = (OSError, RuntimeError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile)
 
@@ -193,6 +194,12 @@ def install_extension():
     with tempfile.TemporaryDirectory(prefix="reach-setup-") as tmp:
         subprocess.run([sys.executable, str(ROOT / "vscode/reach-workshop/scripts/package.py"), tmp], check=True, capture_output=True)
         subprocess.run([code_command(), "--install-extension", str(next(Path(tmp).glob("*.vsix"))), "--force"], check=True, capture_output=True)
+
+
+def make_workspace():
+    """A file that opens this folder in VS Code. VS Code keeps every folder people add in it, so it's only made if it isn't there."""
+    if not WORKSPACE.exists():
+        WORKSPACE.write_text('{\n\t"folders": [\n\t\t{\n\t\t\t"path": "."\n\t\t}\n\t]\n}\n', encoding="utf-8")
 
 
 def parts():
@@ -445,15 +452,22 @@ def main():
     ready = mcc and not any(needed for *_, needed in missing)
     if ready:  # not before this copy works
         clean_up(a)
+        if code_command() and not a.check:
+            try:
+                make_workspace()
+            except OSError as e:
+                print(f"  Couldn't make {WORKSPACE.name}, so open this folder in VS Code instead: {e}")
     print("\nReady." if ready else "\nNot ready yet: see the lines without [ok] above.")
     if ready and updated_from:
         print("\nUpdated. Reload VS Code if it's open, and start a new AI chat so it sees the changes.")
+        if WORKSPACE.exists():
+            print(f'To open it later, double-click "{WORKSPACE.stem}" (with the VS Code icon) in this folder.')
     elif ready:
         server = ROOT / "mcp" / "rvt_mcp_server.py"
         everywhere = not a.check and not a.yes and offer_claude(server)
         print(f"""
 Use it in VS Code
-  Open this folder, then click the Reach icon on the left.
+  Open this folder{f', or double-click "{WORKSPACE.stem}" in it (with the VS Code icon)' if WORKSPACE.exists() else ""}. Then click the Reach icon on the left.
 Use it with AI
   Claude Code: {"open any folder and say what you want." if everywhere else "open this folder and say what you want."}
   Other apps:  add an MCP server that runs  python "{server}"

@@ -11,6 +11,7 @@ const playlistsView = require("./lib/playlistsView");
 const mapTools = require("./lib/mapTools");
 const sounds = require("./lib/sounds");
 const projects = require("./lib/project");
+const updates = require("./lib/updates");
 const { ProjectsProvider, FilesProvider, BackupsProvider, LOCATIONS, FOLDERS, byTitle } = require("./lib/trees");
 const { OverviewPanel } = require("./lib/overview");
 const { SettingsPanel } = require("./lib/settingsForm");
@@ -21,11 +22,10 @@ const languageFeatures = require("./lib/languageFeatures");
 
 const SERVER_SCRIPT = path.join("mcp", "rvt_mcp_server.py");
 const EXCLUDE = "{**/node_modules/**,**/.git/**,**/backups/**}";
-// "rvt" is the language of Unfunkable's ReachVariantTool extension (autocompletion); scripts in either
-// language get compile checks and builds here.
+// Scripts open in our language, "megalo", also with Unfunkable's ReachVariantTool extension installed (.rvt: configurationDefaults in
+// package.json). Its language is "rvt": someone who picks that one in VS Code still gets checks and builds here.
 const SCRIPT_LANGUAGES = new Set(["megalo", "rvt"]);
 const isScript = (doc) => !!doc && SCRIPT_LANGUAGES.has(doc.languageId);
-let preferredLanguage = "megalo";
 const MEGALO_HINT = /^\s*(declare\s+(global|player|object|team)\.\w+\[|alias\s+\w+\s*=|for\s+each\s+(player|object|team)\b|on\s+(init|local|host migration|double host migration|object death|pregame)\s*:)/m;
 
 class App {
@@ -797,7 +797,7 @@ function activate(context) {
     const file = await fileFrom(target, "gametype");
     if (!file) return;
     const source = await withProgress(`Decompiling ${path.basename(file)}…`, () => app.client().call("rvt_decompile", { variant: file }));
-    const doc = await vscode.workspace.openTextDocument({ language: preferredLanguage, content: typeof source === "string" ? source : JSON.stringify(source) });
+    const doc = await vscode.workspace.openTextDocument({ language: "megalo", content: typeof source === "string" ? source : JSON.stringify(source) });
     await vscode.window.showTextDocument(doc, { preview: false });
     vscode.window.setStatusBarMessage("To edit and rebuild this script, make a project from the gametype (New Project).", 8000);
   });
@@ -856,7 +856,8 @@ function activate(context) {
         if (v.length < 1 || v.length > 32) return `${v.length} characters: the title must be 1 to 32.`;
         const name = projects.titleFileName(v);
         if (!name) return "That title has no characters a file name can use.";
-        if (fs.existsSync(path.join(folder, name))) return `${name} already exists there. Pick another title.`;
+        const taken = projects.nameTaken(folder, name);
+        if (taken) return `${taken} already exists there. Pick another title.`;
         return null;
       },
     });
@@ -1016,7 +1017,8 @@ function activate(context) {
           if (t.length > 127) return "Titles can be at most 127 characters";
           const name = projects.titleFileName(t);
           if (!name) return "Use at least one letter or number";
-          if (fs.existsSync(path.join(where.folder, name))) return `That folder already has ${name}. Pick another title, or pick that gametype from the list instead.`;
+          const taken = projects.nameTaken(where.folder, name);
+          if (taken) return `That folder already has ${taken}. Pick another title, or pick that gametype from the list instead.`;
           if (t.length > 32) return { message: "MCC menus show about 32 characters; the rest is cut off.", severity: vscode.InputBoxValidationSeverity.Warning };
           return null;
         },
@@ -1188,7 +1190,7 @@ function activate(context) {
     const project = projects.link({ script, variant, output, settings });
     app.invalidateProjects();
     projectsView.refresh();
-    if (!isScript(editor.document)) await vscode.languages.setTextDocumentLanguage(editor.document, preferredLanguage);
+    if (!isScript(editor.document)) await vscode.languages.setTextDocumentLanguage(editor.document, "megalo");
     updateStatusBar(app);
     const doc = await vscode.workspace.openTextDocument(project.file);
     await vscode.window.showTextDocument(doc, { preview: true, viewColumn: vscode.ViewColumn.Beside });
@@ -1252,7 +1254,10 @@ function activate(context) {
     return made;
   };
 
-  cmd("reachWorkshop.getStarted", () => vscode.commands.executeCommand("workbench.action.openWalkthrough", `${context.extension.id}#start`, false));
+  cmd("reachWorkshop.getStarted", async () => {
+    await vscode.commands.executeCommand("workbench.action.openWalkthrough", `${context.extension.id}#start`, false);
+    setTimeout(() => app.checkGuideSteps(true), 1000);
+  });
 
   // Goes back to an earlier build of a project: its gametype, with the script and settings it was made from.
   cmd("reachWorkshop.restoreBuild", async (target) => {
@@ -1359,20 +1364,21 @@ function activate(context) {
   const maybeMegalo = async (doc) => {
     if (doc.uri.scheme !== "file" || isScript(doc)) return;
     if (doc.languageId === "lua" || doc.languageId === "plaintext") {
-      // .rvt is left to Unfunkable's extension in package.json; without it, the file is ours.
-      if (/\.rvt$/i.test(doc.uri.fsPath)) return void (await vscode.languages.setTextDocumentLanguage(doc, preferredLanguage));
+      if (/\.rvt$/i.test(doc.uri.fsPath)) return void (await vscode.languages.setTextDocumentLanguage(doc, "megalo"));
       const linked = await app.projectForScript(doc.uri.fsPath);
       if (linked || (app.config().get("detectMegaloInLua") && MEGALO_HINT.test(doc.getText(new vscode.Range(0, 0, 400, 0))))) {
-        await vscode.languages.setTextDocumentLanguage(doc, preferredLanguage);
+        await vscode.languages.setTextDocumentLanguage(doc, "megalo");
       }
     }
   };
-  vscode.languages.getLanguages().then((ids) => {
-    if (ids.includes("rvt")) preferredLanguage = "rvt";
-    vscode.workspace.textDocuments.forEach(maybeMegalo);
-  });
+  vscode.workspace.textDocuments.forEach(maybeMegalo);
   context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(maybeMegalo),
+    // VS Code opens a .lua script as Lua first. Once it's ours (which counts as opening it again), it gets its buttons.
+    vscode.workspace.onDidOpenTextDocument(async (doc) => {
+      await maybeMegalo(doc);
+      const active = vscode.window.activeTextEditor;
+      if (active && active.document === doc && isScript(doc)) await updateStatusBar(app);
+    }),
     vscode.window.onDidChangeActiveTextEditor(() => updateStatusBar(app)),
     vscode.workspace.onDidSaveTextDocument((doc) => {
       if (!app.config().get("checkOnSave")) return;
@@ -1451,10 +1457,18 @@ function activate(context) {
   );
   offerLinksSoon();
 
-  // For the guide's first step. (VS Code doesn't always check a step off for a folder that was open already.)
-  const hasFolder = () => vscode.commands.executeCommand("setContext", "reachWorkshop.hasFolder", !!(vscode.workspace.workspaceFolders || []).length);
-  hasFolder();
-  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(hasFolder));
+  // For the guide's first two steps. (Without a saved workspace, VS Code forgets a window's folders once another one is opened in it.)
+  const guideSteps = {
+    "reachWorkshop.hasFolder": () => (vscode.workspace.workspaceFolders || []).some((f) => !projects.samePath(f.uri.fsPath, app.toolsFolder() || "")), // one of their own
+    "reachWorkshop.workspaceSaved": () => !!vscode.workspace.workspaceFile && vscode.workspace.workspaceFile.scheme !== "untitled",
+  };
+  // Not before the guide is open: VS Code never checks off a step whose context was already true when it loaded the guide.
+  let guideOpened = false;
+  app.checkGuideSteps = (opened) => {
+    guideOpened = guideOpened || !!opened;
+    if (guideOpened) for (const [key, done] of Object.entries(guideSteps)) vscode.commands.executeCommand("setContext", key, done());
+  };
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => app.checkGuideSteps()));
   // Until the open folders have a project, VS Code opens with the sidebar and the guide.
   const firstRun = async () => {
     if (context.extensionMode === vscode.ExtensionMode.Test) return;
@@ -1464,6 +1478,19 @@ function activate(context) {
   };
   setTimeout(() => firstRun().catch((e) => app.log.warn(`Opening the guide: ${errorText(e)}`)), 1500);
 
+  const checkForUpdate = async (opts) => {
+    if (!app.config().get("checkForUpdates")) return;
+    const current = context.extension.packageJSON.version;
+    const found = await updates.due(context.globalState, current, opts);
+    if (!found) return;
+    const folder = app.toolsFolder();
+    const setup = folder && fs.existsSync(path.join(folder, "setup.cmd"));
+    const pick = await vscode.window.showInformationMessage(`Reach Workshop ${found.name} is out. You have ${current}.`, ...(setup ? ["Update"] : []), "What's New");
+    if (pick === "What's New") await vscode.env.openExternal(vscode.Uri.parse(found.url));
+    if (pick === "Update") vscode.window.createTerminal({ name: "Update Reach Workshop", cwd: folder, shellPath: "cmd.exe", shellArgs: ["/c", "setup.cmd"] }).show();
+  };
+  if (context.extensionMode !== vscode.ExtensionMode.Test) setTimeout(() => checkForUpdate().catch((e) => app.log.info(`Checking for a new version: ${errorText(e)}`)), 5000);
+
   updateStatusBar(app);
   if (app.toolsFolder()) {
     setTimeout(() => {
@@ -1471,7 +1498,7 @@ function activate(context) {
       Promise.resolve(go).catch((e) => app.log.warn(`Alphabetize at startup: ${errorText(e)}`));
     }, 2000);
   }
-  return { app, offerLinks, refreshSchema: (opts) => refreshSchema(app, opts), allFiles: () => allFiles(app) };
+  return { app, offerLinks, checkForUpdate, refreshSchema: (opts) => refreshSchema(app, opts), allFiles: () => allFiles(app) };
 }
 
 function deactivate() {}

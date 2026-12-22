@@ -5,6 +5,8 @@
   const vscode = acquireVsCodeApi();
   const send = (m) => vscode.postMessage(m);
   const app = document.getElementById("app");
+  const NAME_LIMIT = 15; // MCC's limit for an entry's name, as in lib/playlist.js
+  const shortName = (title) => title.slice(0, NAME_LIMIT).trim();
   let S = null; // {data, catalog, fileName, problems, error, mcc, dirty, notes}
   const confirmArm = new WeakMap();
 
@@ -167,7 +169,7 @@
 
   function entryCard(e, i) {
     const n = S.data.entries.length;
-    const name = el("input", { type: "text", value: e.name, placeholder: "Entry name (shown in MCC)" });
+    const name = el("input", { type: "text", value: e.name, maxlength: NAME_LIMIT, placeholder: "Entry name (shown in MCC)", title: `The name MCC shows: ${NAME_LIMIT} characters at most` });
     name.addEventListener("change", () => {
       e.name = name.value;
       changed();
@@ -194,7 +196,7 @@
     const gt = combo("gametype", e.gametype, "Pick a gametype: type to search…", (ref) => {
       const was = find("gametype", e.gametype);
       // The entry's name follows the gametype until you change it yourself.
-      if (!e.name || (was && e.name === was.title)) e.name = find("gametype", ref).title;
+      if (!e.name || (was && (e.name === was.title || e.name === shortName(was.title)))) e.name = shortName(find("gametype", ref).title);
       e.gametype = ref;
       changed();
       render();

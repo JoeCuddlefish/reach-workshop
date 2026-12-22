@@ -503,7 +503,7 @@ function register(app, context, cmd, withProgress) {
       return;
     }
     const entries = data.entries.map((e) => ({
-      name: e.name || lookup(cat, e.gametype).title,
+      name: e.name || playlist.shortName(lookup(cat, e.gametype).title),
       gametype: lookup(cat, e.gametype).path,
       maps: e.maps.map((m) => ({ path: lookup(cat, m.map).path, count: m.count })),
     }));

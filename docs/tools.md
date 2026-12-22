@@ -20,7 +20,7 @@ Every tool that replaces or renames a file backs it up first. MCC's own files ar
 | `rvt_settings_schema` | What every setting is called, its range, and its allowed values. |
 | `rvt_compare` | What differs between two gametypes: bytes, settings and script. |
 | `rvt_make_forge_copy` | A one-time Forge version of a gametype, separate from then on. |
-| `rvt_hot_reload` | Sends a gametype to a running game. The player then picks Hot Reload in the pause menu. |
+| `rvt_hot_reload` | Sends a gametype to a running game. The player then picks Load Game Variant in the pause menu. |
 | `rvt_bungie_scripts` | Searches and reads Bungie's own scripts, if the Halo: Reach Editing Kit is on this PC. |
 | `rvt_install_gametype` | Copies a gametype into MCC's saved gametypes. |
 
@@ -52,7 +52,7 @@ The map tools know nothing about any particular gametype. The person asking says
 | `mcc_alphabetize_folder` | The same, for one folder. |
 | `mcc_repair_file` | Repairs a file that an old String Editor version damaged. |
 | `mcc_read_playlist` | MCC's Custom Games Browser playlist. |
-| `mcc_set_playlist` | Replaces it. If MCC is open, the change waits until it closes; `cancel_waiting` drops it. |
+| `mcc_set_playlist` | Replaces it. An entry's name can have 15 characters. If MCC is open, the change waits until it closes; `cancel_waiting` drops it. |
 | `mcc_fix_playlist` | Points it at files that were renamed. |
 | `mcc_author` | The user's Xbox ID and gamertag, as a gametype's author, so MCC doesn't show "343 Industries". New gametypes and builds of the user's own get it by themselves. |
 | `mcc_list_backups` | Backups, newest first. With a project's script and gametype: its earlier builds. |

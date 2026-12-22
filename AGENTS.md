@@ -32,7 +32,7 @@ tells you which tool does what and where to look things up. Read it before your 
 | Copy settings to another gametype | `rvt_copy_settings` | |
 | Put a script into a gametype it wasn't written for | `rvt_fit_script` | [docs/ai-notes.md](docs/ai-notes.md) |
 | Make a Forge version of a gametype | `rvt_make_forge_copy` (once; never synced afterwards) | |
-| See a change in a running game | `rvt_hot_reload`, then the user picks Hot Reload in the pause menu | |
+| See a change in a running game | `rvt_hot_reload`, then the user picks Load Game Variant in the pause menu, and OK | |
 | Make a map | `map_new`, `map_items`, `map_edit`, `map_check`, `map_picture` | [Maps](#make-or-change-a-map) |
 | Edit a map by hand, in 3D | `map_open` | |
 | Know what's on a map, or why a gametype doesn't work on it | `map_info`, `map_check` | |

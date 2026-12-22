@@ -16,6 +16,8 @@ const SUFFIX = ".reach-playlist.json";
 const LOCATION_LABELS = { built_in: "Built-in", saved: "Saved" };
 // Stands in for a file in MCC's playlist that isn't in Built-in or Saved any more (renamed or deleted).
 const MISSING = "(missing)";
+// MCC's limit for an entry's name ("Max 15 characters"). media/playlist-editor.js has it too.
+const NAME_LIMIT = 15;
 
 function ref(location, fileName) {
   return `${LOCATION_LABELS[location]}/${fileName}`;
@@ -26,6 +28,11 @@ function parseRef(r) {
   const m = /^(Built-in|Saved)\/(.+)$/.exec(String(r || ""));
   if (!m || /[\\/]/.test(m[2])) return null;
   return { location: m[1] === "Built-in" ? "built_in" : "saved", fileName: m[2] };
+}
+
+/** As much of a gametype's title as fits in an entry's name. */
+function shortName(title) {
+  return String(title || "").slice(0, NAME_LIMIT).trim();
 }
 
 function blank(name) {
@@ -73,6 +80,7 @@ function problems(data, exists) {
   if (!data.entries.length) out.push({ entry: -1, message: "The playlist has no entries." });
   data.entries.forEach((e, i) => {
     const label = e.name || `Entry ${i + 1}`;
+    if (e.name.length > NAME_LIMIT) out.push({ entry: i, message: `${label}: the name has ${e.name.length} characters. MCC allows ${NAME_LIMIT}.` });
     if (String(e.gametype).startsWith(MISSING)) out.push({ entry: i, message: `${label}: MCC can't find its gametype (renamed or deleted). Pick one.` });
     else if (!parseRef(e.gametype) || !/\.bin$/i.test(e.gametype)) out.push({ entry: i, message: `${label}: pick a gametype.` });
     else if (!exists(e.gametype)) out.push({ entry: i, message: `${label}: ${e.gametype} isn't there any more.` });
@@ -121,4 +129,4 @@ function retarget(file, renames, folders) {
   return changed;
 }
 
-module.exports = { SUFFIX, LOCATION_LABELS, MISSING, ref, parseRef, blank, load, save, problems, retarget };
+module.exports = { SUFFIX, LOCATION_LABELS, MISSING, NAME_LIMIT, ref, parseRef, shortName, blank, load, save, problems, retarget };

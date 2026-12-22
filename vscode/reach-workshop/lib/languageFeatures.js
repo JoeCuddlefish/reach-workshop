@@ -33,7 +33,7 @@ const KIND = {
   keyword: vscode.CompletionItemKind.Keyword,
 };
 
-/** Where Unfunkable's extension already suggests the built-in names, so ours would show twice. Its own rules, as of 0.5.0. */
+/** For a script someone set to Unfunkable's language themselves: where its extension already suggests the built-in names, so ours would show twice. Its own rules, as of 0.5.0. */
 function coveredElsewhere(doc, line, after) {
   if (doc.languageId !== "rvt" || !vscode.extensions.getExtension(UNFUNKABLE)) return false;
   if (after === null) return true;
