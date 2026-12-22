@@ -84,25 +84,40 @@ def builtin_folder(kind):
     return root / "haloreach" / ("game_variants" if kind == "gametypes" else "map_variants")
 
 
-def saved_folder(kind):
-    """The user's saved content: LocalLow/MCC/LocalFiles/<xuid>/HaloReach/(GameType|Map).
-
-    Mirrors the String Editor's get_dynamic_path: the first LocalFiles subfolder that holds
-    exactly one folder.
-    """
-    sub = "GameType" if kind == "gametypes" else "Map"
-    local = MCC_LOCALLOW / "LocalFiles"
-    if not local.is_dir():
-        return None
-    for entry in sorted(local.iterdir()):
-        if not entry.is_dir():
+def _reach_folders():
+    """Every LocalFiles/<xuid>/HaloReach on this PC. Other games' folders (Halo3, Halo4…) can be next to it."""
+    try:
+        profiles = sorted(d for d in (MCC_LOCALLOW / "LocalFiles").iterdir() if d.is_dir())
+    except OSError:
+        return
+    for profile in profiles:
+        try:
+            for reach in (profile / "HaloReach", *sorted(profile.glob("*/HaloReach"))):
+                if reach.is_dir():
+                    yield reach
+                    break
+        except OSError:
             continue
-        inner = [d for d in entry.iterdir() if d.is_dir()]
-        if len(inner) == 1:
-            if "HaloReach" in inner[0].name:
-                return inner[0] / sub
-            return inner[0] / "HaloReach" / sub
-    return None
+
+
+def _last_used(reach):
+    """When MCC last saved something there."""
+    times = []
+    for p in (reach, reach / "GameType", reach / "Map", reach.parent / "PlaylistVariants.json"):
+        try:
+            times.append(p.stat().st_mtime)
+        except OSError:
+            pass
+    return max(times, default=0)
+
+
+def saved_folder(kind):
+    """The user's saved content: LocalLow/MCC/LocalFiles/<xuid>/HaloReach/(GameType|Map). Or None.
+
+    With more than one profile on this PC, the one used last.
+    """
+    reach = max(_reach_folders(), key=_last_used, default=None)
+    return reach / ("GameType" if kind == "gametypes" else "Map") if reach else None
 
 
 def player_xuid():

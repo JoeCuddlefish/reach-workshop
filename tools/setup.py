@@ -166,7 +166,7 @@ def fetch(source, target, holds):
 def rvt_problem():
     from rvt_mcp import config, rvt
     if not config.RVT_EXE.is_file():
-        return "not downloaded yet"
+        return "Reach Workshop's own version isn't downloaded yet; one you installed yourself stays as it is"
     code = subprocess.run([str(config.RVT_EXE), "--help"], capture_output=True, env=rvt._env(), timeout=60).returncode
     return None if code == 0 else f"it's there but doesn't start (code {code}). Install the Microsoft Visual C++ runtime: {RUNTIME}"
 

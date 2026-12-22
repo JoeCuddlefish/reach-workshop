@@ -116,6 +116,31 @@ try:
     code, out = run(home, keys="n\nn\n\n")
     check("Update to 1.10.0" in out and contents(home) == before, "answering no changes nothing", out)
 
+    check("own version isn't downloaded" not in out, "ReachVariantTool is ready", out)
+    exe = env.pop("RVT_EXE")
+    code, out = run(home, "--check")
+    env["RVT_EXE"] = exe
+    check("own version isn't downloaded yet; one you installed yourself stays" in out, "without it, setup says it's separate from the normal one", out)
+
+    print("[saved gametypes]")
+    local = tmp / "profile/AppData/LocalLow/MCC/LocalFiles"
+    sys.path.insert(0, str(REPO / "mcp"))
+    from rvt_mcp import config
+    config.MCC_LOCALLOW = local.parent
+    first, second = local / "0009000000000001", local / "0009000000000002"
+    check(config.saved_folder("gametypes") is None and "Your saved gametypes: not found" in out, "nothing saved yet: not found", out)
+    (first / "Halo3/GameType").mkdir(parents=True)
+    check(config.saved_folder("gametypes") is None, "only Halo 3 content: still not found")
+    (second / "HaloReach/GameType").mkdir(parents=True)
+    check(config.saved_folder("gametypes") == second / "HaloReach/GameType", "found when another profile only has Halo 3 content")
+    for game in ("Halo4", "Halo2A", "HaloReach/GameType"):
+        (first / game).mkdir(parents=True)
+    os.utime(second / "HaloReach/GameType", (1, 1)), os.utime(second / "HaloReach", (1, 1))
+    check(config.saved_folder("gametypes") == first / "HaloReach/GameType" and config.saved_folder("maps") == first / "HaloReach/Map"
+          and config.player_xuid() == "0x0009000000000001", "found next to other games' folders, for the profile used last")
+    code, out = run(home, "--check")
+    check("Your saved gametypes: found" in out, "setup finds it too", out)
+
     print("[updating, as a double-click does]")
     code, out = run(home, keys="\n\n")
     after = contents(home)
