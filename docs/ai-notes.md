@@ -38,6 +38,51 @@ For many objects, write the changes to a JSON file with a script and pass `chang
 - Slot numbers change when objects are removed. Find objects again with `where`.
 - Two maps with the same title can be different versions with different slot numbers.
 
+### Big builds
+
+What worked for a map with 620 objects: a ring 100 units across, a tower inside it, bridges, floating islands and ships.
+
+1. **Agree on the idea and its main view first.** Take pictures of the empty map from several places, low and high, and pick the one with the best
+   background. Build toward that camera.
+2. **Rough it out with a few dozen big pieces**, take pictures, and fix the size and angle before adding detail.
+3. **Write a script that makes the `changes_file`**, with one function per part (ring, tower, islands). Change a number, run it again, look again.
+4. **Not sure which piece looks best?** Put four choices side by side on a throwaway map, and take one picture.
+5. **Then make it playable** (below), run `map_check`, and look at close-ups from where players stand.
+
+**Limits.** A map holds 651 objects. Maps people play go right up to that, with as many as 340 of one piece. Every object has to be inside the map's
+`bounds` in `map_info`: on Forge World that's up to `z` 117.8.
+
+**Sizes.** Exact sizes of 120 pieces: [forge-pieces.md](forge-pieces.md). A piece's position isn't always its middle. The biggest plain piece is
+`wall_coliseum`, 10 × 12. For a piece that's not there, or another base map:
+
+```
+hms-app --dump-palette "<full path to the .map>" --variants       lists obj=0x… for every item
+hms-app --dump-parts "<full path to the .map>" 0x…                 bounds min and max of each part; use the obj number, not mode
+```
+
+**Turning pieces.** Work out where the piece's own +x (`forward`) and +z (`up`) should point, and let the code find the angles. Both have to be one unit long,
+and at a right angle to each other:
+
+```python
+import sys; sys.path.insert(0, "mcp")
+from rvt_mcp import mapfile
+yaw, pitch, roll = mapfile.angles(forward, up)      # for map_edit
+```
+
+**Circles.** Pieces of length `L` around a circle of radius `R`: use `2 * pi * R / L` of them, rounded. For a standing ring with a level axis `A`, let
+`H = cross((0,0,1), A)`. At angle `t` the outward direction is `r = H*cos(t) + (0,0,1)*sin(t)`, and along the ring it's `s = -H*sin(t) + (0,0,1)*cos(t)`.
+Floor on the inside: position `center + r*R`, forward `s`, up `-r`.
+
+**Looks.** `block_5x1_flat` and `block_3x1_flat` have a checkered top, which looks like a candy cane in a row. `bridge_2x5` makes clean edges and rims.
+`walkway_cover` makes good ribs, `brace_large` good fins. The `ff_thorage_` ships (Pelican, Phantom, Sabre…) can hang in the air with `physics: fixed`.
+
+**Playable.** Check each of these; a picture from far away doesn't show them:
+
+- No spawn point inside a piece: compare positions with the sizes. Face them toward the middle.
+- Room above a ramp where it goes up through a floor: leave that part of the floor out.
+- A way back up for anyone who falls: a `teleporter_2way` on the ground and one above, on the same `channel`.
+- Pieces that shouldn't move need `physics: fixed`.
+
 ## Make or change a gametype
 
 Use the `rvt_*` tools, not the file format. The compiler is the judge: compile, read the errors, fix, repeat.
@@ -112,6 +157,14 @@ The map tools only use it for names, ground height and pictures. If you script i
 | The file was saved under a different name. | `save as` drops the word "as" from the path, and repeated spaces become one. `screenshot` paths can't have spaces. | Work in a temp folder with plain names. |
 | It opens, but not on the map in `HMS_MVAR`. | It opens that map only after a base map has loaded, and loads none by itself. In a window that's in the background, loading takes most of a minute. | `map_open` also sets `HMS_MAP` to the base map's `.map` file. |
 | An empty map never opens, and Save stays off. | It takes "no objects" for "not ready yet". | Put one object on it first. |
+| A picture is one flat color. | The camera points exactly straight down. | Move it a little to the side, so it looks down at an angle. |
+| Far things fade into blue. | The map's fog. | Go closer, or set `HMS_NOFOG=1`. |
+| `HMS_FOV` changes nothing. | It only works with `HMS_SHOT`. In scripts the view is always 70 degrees high. | Move the camera. |
+| Pieces look black in the shade. | The normal light is simple. | Set `HMS_RTGI=1` for a nicer picture. |
+| Taking many pictures is slow. | Loading the map takes 5 to 10 seconds, each picture almost none. | Put many `camera` and `screenshot` lines in one script. |
+| `place … onface` and `get` don't know a piece's size. | In `--script` mode every piece counts as a 1-unit cube. | Use [forge-pieces.md](forge-pieces.md). |
+| `hms_load.log` shows up in the project. | It writes logs into the folder it's run from. | Run it from a temp folder. |
+| Python stops with `UnicodeEncodeError` when it prints the log. | The log has arrows in it. | Set `PYTHONUTF8=1`. |
 | `--dump-palette` fails for a map name. | It needs the full path to the `.map` file. | Give the full path. |
 
 ## Other tools
@@ -127,5 +180,5 @@ The map tools only use it for names, ground height and pictures. If you script i
 
 - A map made from nothing with `map_new` and `map_edit` works in the game: King of the Hill played normally on it, so labels, zones, spawn points
   and physics written this way are right (2026-12-19).
-- Not tried in the game yet: a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
+- Not tried in the game yet: the 620-object map from [Big builds](#big-builds), a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
   separate decoders.

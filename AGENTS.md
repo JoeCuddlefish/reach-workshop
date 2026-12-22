@@ -113,7 +113,8 @@ VS Code extension only lists the script with a Link button, and no Build or Hot 
 3. `map_edit` adds everything in one call. Leave `z` out to put an object on the ground. Add spawn points (`spawning_respawn`).
 4. `map_check` against the gametype, then `map_picture`, and look at the picture.
 
-Steps in full, and what goes wrong: [docs/ai-notes.md](docs/ai-notes.md).
+Steps in full, and what goes wrong: [docs/ai-notes.md](docs/ai-notes.md). For anything bigger than a test map, read its
+[Big builds](docs/ai-notes.md#big-builds) part first. Exact sizes of the building pieces: [docs/forge-pieces.md](docs/forge-pieces.md).
 
 ## Script reference
 

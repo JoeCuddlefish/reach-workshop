@@ -79,9 +79,19 @@ don't, the AI can read them from the script.
 ### Maps
 
 Click a map in the sidebar to see what's on it, get a picture of it without starting the game, or check it with a gametype. To move things around
-in 3D, open it in Halo Map Studio from there. An AI can also build a map from a description, and check it before you load it:
+in 3D, open it in Halo Map Studio from there.
 
-![A Forge World clearing with three hill markers, six spawn points and a floating block, made by AI](docs/images/map-picture.jpg)
+An AI can also build one from a description. This is **Ringfall**, 620 objects on Forge World:
+
+> *"Build a giant Halo ring standing in the lagoon on Forge World. Put a Forerunner citadel in the middle, with a spiral bridge up the tower and
+> floating islands around it. Fill the sky with Pelicans and Sabres fighting Phantoms. Use at least 500 objects, and make it work for King of the
+> Hill and Slayer."*
+
+![Ringfall: a huge Halo ring over Forge World's lagoon with a Forerunner tower inside it, ships fighting around it, and Forge World's own Halo ring in the sky](docs/images/map-picture.jpg)
+
+![Ringfall's main deck, with the spiral bridge, light columns, a few of the floating islands, and the waterfall behind](docs/images/map-deck.jpg)
+
+The AI placed everything, took pictures of it, and fixed what looked wrong over a few rounds. The pictures are from Halo Map Studio.
 
 ## Is it safe?
 
