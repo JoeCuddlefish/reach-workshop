@@ -1105,7 +1105,8 @@ def _write_map(path, data, operation):
 @server.tool("map_new",
              "Create a map (.mvar) to edit: an empty one on a base map (base = e.g. \"Forge World\"), or a copy of an existing map "
              "(base = its file). Put it straight in built_in to see it in-game after refreshing the menu. An empty map has no spawn "
-             "points: add some with map_edit.",
+             "points and no initial camera: add them with map_edit. Every map you build gets one spawning_camera (what players see before "
+             "they spawn): a few units above the ground, physics fixed, yaw and pitch toward the best view.",
              {"type": "object", "properties": {
                  "base": {"type": "string", "description": "A base map's name, or a map file (path, or file name of a built-in/saved map)."},
                  "name": {"type": "string", "description": "File name. MCC lists files by name, so match the title."},

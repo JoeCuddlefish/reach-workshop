@@ -111,6 +111,7 @@ VS Code extension only lists the script with a Link button, and no Build or Hot 
 1. Find out what the gametype needs: the user, `rvt_variant_info` (its Forge labels) and `rvt_decompile` (what the script does with them).
 2. `map_new` on a base map, for example "Forge World".
 3. `map_edit` adds everything in one call. Leave `z` out to put an object on the ground. Add spawn points (`spawning_respawn`).
+   **Every map you build gets an initial camera** (`spawning_camera`), aimed at the best view of it.
 4. `map_check` against the gametype, then `map_picture`, and look at the picture.
 
 Steps in full, and what goes wrong: [docs/ai-notes.md](docs/ai-notes.md). For anything bigger than a test map, read its

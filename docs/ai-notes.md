@@ -21,7 +21,7 @@ gametype. Last updated
 2. **Look at a map that already works with it**, if there is one: `map_info` with `where: {label: …}` shows how its objects are set up.
 3. `map_new` with a base map's name for an empty map. Use `location: built_in`, so it shows up after refreshing the menu.
 4. `map_edit` to add everything in one call. Leave `z` out to put an object on the ground. An empty map has no spawn points: add some
-   (`spawning_respawn`).
+   (`spawning_respawn`). Add an [initial camera](#the-initial-camera) too, on every map you build.
 5. `map_check` against the gametype, then `map_picture`, and look at the picture.
 6. Tell the user what to do in the game, and what should happen.
 
@@ -38,6 +38,18 @@ For many objects, write the changes to a JSON file with a script and pass `chang
 - Slot numbers change when objects are removed. Find objects again with `where`.
 - Two maps with the same title can be different versions with different slot numbers.
 
+### The initial camera
+
+`spawning_camera` is Forge's Initial Loadout Camera: what players see while they pick a loadout, before they spawn. **Put one on every map you
+build**, also a small test map, unless the user doesn't want it. On a map someone else made, ask first.
+
+- One is enough: team `neutral`, no label, `physics: fixed` so it stays in the air. Some maps have one per team as well.
+- It looks where its yaw points, and a negative pitch looks down. To look from the camera at a point, with dx, dy and dz the way there:
+  `yaw = atan2(dy, dx)`, `pitch = atan2(dz, hypot(dx, dy))`, in degrees.
+- Give it a `z`: 5 to 10 units above the ground, looking slightly down at the middle of the map or its best view.
+- Check it with `map_picture`: `camera` is its position, and `look_at` the point it looks at. Nothing should be in the way.
+  The see-through rings in the middle of that picture are the camera object itself.
+
 ### Big builds
 
 What worked for a map with 620 objects: a ring 100 units across, a tower inside it, bridges, floating islands and ships.
@@ -47,7 +59,7 @@ What worked for a map with 620 objects: a ring 100 units across, a tower inside 
 2. **Rough it out with a few dozen big pieces**, take pictures, and fix the size and angle before adding detail.
 3. **Write a script that makes the `changes_file`**, with one function per part (ring, tower, islands). Change a number, run it again, look again.
 4. **Not sure which piece looks best?** Put four choices side by side on a throwaway map, and take one picture.
-5. **Then make it playable** (below), run `map_check`, and look at close-ups from where players stand.
+5. **Then make it playable** (below), with the [initial camera](#the-initial-camera) at the main view from step 1, run `map_check`, and look at close-ups from where players stand.
 
 **Limits.** A map holds 651 objects. Maps people play go right up to that, with as many as 340 of one piece. Every object has to be inside the map's
 `bounds` in `map_info`: on Forge World that's up to `z` 117.8.
@@ -181,5 +193,5 @@ The map tools only use it for names, ground height and pictures. If you script i
 
 - A map made from nothing with `map_new` and `map_edit` works in the game: King of the Hill played normally on it, so labels, zones, spawn points
   and physics written this way are right (2026-12-19).
-- Not tried in the game yet: the 620-object map from [Big builds](#big-builds), a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
+- Not tried in the game yet: an initial camera placed by `map_edit`, the 620-object map from [Big builds](#big-builds), a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
   separate decoders.
