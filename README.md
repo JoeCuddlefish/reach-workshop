@@ -5,6 +5,8 @@ It makes Forge maps and playlists too, and an AI can use the same tools.
 
 > **Beta.** It works and it backs up your files, but expect rough edges. Please [report problems](https://github.com/JoeCuddlefish/reach-workshop/issues).
 
+[![Watch the tutorial on YouTube: install Reach Workshop, make a gametype, and hot reload it into the game](docs/images/video.jpg)](https://youtu.be/HHzZNy9ov6o)
+
 | Write scripts, with suggestions and help | Change every gametype setting |
 |---|---|
 | ![A gametype project in VS Code: its script, settings and gametype files on the left, and suggestions while typing the script](docs/images/script-editor.png) | ![The settings form in VS Code, showing King of the Hill's General page](docs/images/settings-form.png) |
