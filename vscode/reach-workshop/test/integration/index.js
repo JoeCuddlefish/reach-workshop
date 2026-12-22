@@ -866,35 +866,35 @@ async function run() {
     assert.strictEqual(again.renamed, 0, "a second run renamed something");
   });
 
-  await test("Alphabetize can put your Built-in files first, and take that back", async () => {
+  await test("Alphabetize keeps MCC's own files first, and can stop doing that", async () => {
     const w = vscode.window, orig = { pick: w.showQuickPick, warn: w.showWarningMessage, info: w.showInformationMessage };
     const before = fs.readdirSync(cfg.builtIn).sort();
     const stock = before.filter((n) => /_054\.bin$/.test(n));
     const mine = path.join(cfg.builtIn, "First Test.bin");
     fs.copyFileSync(cfg.reference, mine);
     const seen = [];
-    const go = async (first) => {
-      w.showQuickPick = async (items) => { seen.push(items); return items.filter((i) => (i.entry && i.entry.scope.id === "built_in-gametypes") || (i.first && first)); };
+    const go = async (officialFirst) => {
+      await vscode.workspace.getConfiguration("reachWorkshop").update("officialFirst", officialFirst, vscode.ConfigurationTarget.Global);
+      w.showQuickPick = async (items) => { seen.push(items); return items.filter((i) => (i.entry && i.entry.scope.id === "built_in-gametypes")); };
       w.showWarningMessage = async (m, o, once) => { seen.push(o.detail); return once; };
       w.showInformationMessage = async () => undefined;
       try { return await vscode.commands.executeCommand("reachWorkshop.alphabetize"); } finally { Object.assign(w, { showQuickPick: orig.pick, showWarningMessage: orig.warn, showInformationMessage: orig.info }); }
     };
     try {
-      const on = await go(true);
-      assert.ok(seen[0].some((i) => i.first && i.picked), "not offered, or not on by default");
+      const on = await go(undefined); // on by default
       const moved = on.renames.find((r) => r.from === "First Test.bin");
-      assert.ok(moved && moved.to.startsWith("!"), JSON.stringify(on.renames).slice(0, 300));
+      assert.ok(moved && moved.to.startsWith("zz "), JSON.stringify(on.renames).slice(0, 300));
       const now = fs.readdirSync(cfg.builtIn);
       assert.ok(stock.every((n) => now.includes(n)), "a stock file was renamed");
-      assert.strictEqual(projects.nameTaken(cfg.builtIn, moved.to.slice(1)), moved.to);
+      assert.strictEqual(projects.nameTaken(cfg.builtIn, moved.to.slice(3)), moved.to);
       const off = await go(false);
-      assert.ok(off.renames.length && !fs.readdirSync(cfg.builtIn).some((n) => n.startsWith("!")), "the ! stayed");
+      assert.ok(off.renames.length && !fs.readdirSync(cfg.builtIn).some((n) => n.startsWith("zz ")), "the zz stayed");
       await api.app.client().call("mcc_restore_backup", { backup_id: off.backup });
       await api.app.client().call("mcc_restore_backup", { backup_id: on.backup });
       fs.unlinkSync(mine);
       assert.deepStrictEqual(fs.readdirSync(cfg.builtIn).sort(), before);
     } finally {
-      for (const k of ["builtInFirst", "alphabetizeFolders"]) await vscode.workspace.getConfiguration("reachWorkshop").update(k, undefined, vscode.ConfigurationTarget.Global);
+      for (const k of ["officialFirst", "alphabetizeFolders"]) await vscode.workspace.getConfiguration("reachWorkshop").update(k, undefined, vscode.ConfigurationTarget.Global);
     }
   });
 

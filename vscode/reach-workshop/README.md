@@ -68,7 +68,7 @@ Object names, pictures and 3D editing use Sopitive's [Halo Map Studio](https://g
 
 - **Titles and descriptions:** a map's are on its page (**Edit Title and Description**), a gametype's on the first page of **Edit Settings**. **Repair** fixes files that older String Editor versions damaged.
 - **Alphabetize** (the sort button) renames files to match their titles, because MCC sorts by file name. It shows every rename first, can be
-  undone, and can run by itself. Your own Built-in files get a `!` in front, so they're listed before Saved ones.
+  undone, and can run by itself. Your own Built-in files get `zz` in front, so MCC's own maps and gametypes come first.
 - **Playlists:** click **In MCC now** to change what MCC plays, or make your own and choose **Make Current in MCC**. While MCC is open, changes
   wait and go in when it closes. **Fix Renamed Files** repairs entries lost to renames.
 
@@ -108,7 +108,7 @@ and checking of its own.
 | `reachWorkshop.excludeFolders` | `build`, `dist`, `node_modules`… | Folder names left out of the lists. |
 | `reachWorkshop.autoAlphabetize` | `null` (asks once) | Keep file names matching titles. |
 | `reachWorkshop.alphabetizeFolders` | all four | Which folders Alphabetize covers. |
-| `reachWorkshop.builtInFirst` | `true` | Alphabetize puts `!` in front of your own Built-in files' names, to list them before Saved ones. |
+| `reachWorkshop.officialFirst` | `true` | Alphabetize puts `zz` in front of your own Built-in files' names, so MCC's own maps and gametypes come first. |
 | `reachWorkshop.defaultGametype` | `slayer_054.bin` | What **Default settings** copies for a new gametype. |
 
 ## Credits

@@ -32,9 +32,10 @@ function configuredScopes(app) {
   return Array.isArray(ids) ? ids.filter((id) => ALL_SCOPES.includes(id)) : ALL_SCOPES;
 }
 
-/** Which files to rename, or (dry_run false) rename them. Your own Built-in files get ! in front if they should come first. */
-function plan(app, folders, dry_run, first = app.config().get("builtInFirst") !== false) {
-  return app.client().call("mcc_alphabetize", { locations: [], folders, built_in_first: first, dry_run });
+/** Which files to rename, or (dry_run false) rename them. Your own Built-in files get "zz " in front, so MCC's own come first. */
+function plan(app, folders, dry_run) {
+  const official_first = app.config().get("officialFirst") !== false;
+  return app.client().call("mcc_alphabetize", { locations: [], folders, official_first, dry_run });
 }
 
 /** After files were renamed: point linked projects at the new names, log it, refresh the views. Returns how many projects changed. */
@@ -89,7 +90,6 @@ async function run(app, opts = {}) {
     const preview = await plan(app, all.map((a) => a.folder), true);
     const count = (folder) => preview.renames.filter((r) => projects.samePath(r.folder, folder)).length;
     const chosenNow = configuredScopes(app);
-    const builtIn = all.some((a) => a.scope.location === "built_in");
     const items = [
       ...all.map((a) => ({
         label: a.scope.label,
@@ -98,21 +98,14 @@ async function run(app, opts = {}) {
         picked: chosenNow.includes(a.scope.id),
         entry: a,
       })),
-      ...(builtIn ? [{ label: "", kind: vscode.QuickPickItemKind.Separator }, {
-        label: "Show my Built-in files before Saved ones",
-        description: "adds ! to the file name, not the title",
-        picked: app.config().get("builtInFirst") !== false,
-        first: true,
-      }] : []),
     ];
     const picks = await vscode.window.showQuickPick(
       items,
       { title: "Rename files to match their titles: which folders?", placeHolder: "MCC lists maps and gametypes by file name. Recents and stock files are never renamed.", canPickMany: true, ignoreFocusOut: true },
     );
     if (!picks) return;
-    const chosen = picks.filter((p) => p.entry).map((p) => p.entry);
+    const chosen = picks.map((p) => p.entry);
     await app.config().update("alphabetizeFolders", chosen.map((c) => c.scope.id), vscode.ConfigurationTarget.Global);
-    if (builtIn) await app.config().update("builtInFirst", picks.some((p) => p.first), vscode.ConfigurationTarget.Global);
     folders = chosen.map((c) => c.folder);
     if (!folders.length) return;
   }

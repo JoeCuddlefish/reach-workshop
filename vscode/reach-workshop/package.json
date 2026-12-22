@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -92,7 +92,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.4.3",
+          "title": "Reach Workshop 0.4.4",
           "icon": "media/reach.svg"
         }
       ]
@@ -868,10 +868,10 @@
           "default": null,
           "markdownDescription": "Keep map and gametype file names matching their titles (MCC lists them by file name), in the folders chosen in `#reachWorkshop.alphabetizeFolders#`. Checked when VS Code opens, when you refresh, and after you build, copy or retitle into MCC. Stock and Recents files are never renamed; every rename is backed up. `null` asks once."
         },
-        "reachWorkshop.builtInFirst": {
+        "reachWorkshop.officialFirst": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When files are renamed to match their titles, put `!` in front of the file names of your own **Built-in** maps and gametypes, so MCC lists them before your Saved ones. Titles don't change. Turn it off, and the next rename takes the `!` away."
+          "markdownDescription": "When files are renamed to match their titles, put `zz ` in front of the file names of your own **Built-in** maps and gametypes, so MCC lists its own ones first. Titles don't change. Turn it off, and the next rename takes the `zz ` away."
         },
         "reachWorkshop.alphabetizeFolders": {
           "type": "array",

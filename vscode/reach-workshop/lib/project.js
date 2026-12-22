@@ -46,9 +46,9 @@ function titleFileName(title) {
   return clean ? clean + ".bin" : "";
 }
 
-/** The file in a folder that already has this name, also if Alphabetize put ! in front of it ("" if there's none). */
+/** The file in a folder that already has this name, also if Alphabetize put "zz " in front of it, or ! as 0.4.3 did ("" if there's none). */
 function nameTaken(folder, name) {
-  return [name, "!" + name].find((n) => fs.existsSync(path.join(folder, n))) || "";
+  return [name, "zz " + name, "!" + name].find((n) => fs.existsSync(path.join(folder, n))) || "";
 }
 
 /** A file-name-safe version of a title. */

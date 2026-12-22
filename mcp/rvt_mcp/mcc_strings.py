@@ -43,7 +43,7 @@ TITLE_OFFSET = 0x0C0        # content header (chdr) title, 128 UTF-16 code units
 DESCRIPTION_OFFSET = 0x1C0  # content header (chdr) description, 128 UTF-16 code units
 BROWSE_EXTENSIONS = (".bin", ".dat", ".mvar")   # the String Editor's file picker filter
 ALPHABETIZE_EXTENSIONS = (".mvar", ".bin")      # what its "Alphabetize Folder" renames
-FIRST = "!"  # sorts before letters, digits and brackets. In file names only: the game shows titles
+AFTER_OFFICIAL = "zz "  # sorts after all of MCC's own files, also zealot_arena_031.mvar. In file names only: the game shows titles
 
 
 # --- protected files ---------------------------------------------------------------------

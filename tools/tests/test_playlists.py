@@ -141,7 +141,7 @@ try:
     mcc.unlink()
     check(names(call("mcc_read_playlist")) == ["one.mvar"], "reading it after MCC closed puts it in place at once")
 
-    print("\n[Built-in files first]")
+    print("\n[MCC's own files first]")
     games, builtin_maps = built_in / "game_variants", built_in / "map_variants"
     shutil.copyfile(stock_g[0], games / "mine.bin")
     call("mcc_set_strings", path=str(games / "mine.bin"), title="Zebra Tag")
@@ -149,18 +149,20 @@ try:
     call("mcc_set_strings", path=str(builtin_maps / "mine.mvar"), title="[Z] Arena")
     call("mcc_set_playlist", entries=[{"name": "Mine", "gametype": str(games / "mine.bin"), "maps": [str(builtin_maps / "mine.mvar")]}])
     listed = lambda: (sorted(f.name for f in games.iterdir()), sorted(f.name for f in builtin_maps.iterdir()))
+    call("mcc_rename_file", path=str(builtin_maps / "mine.mvar"), new_name="![Z] Arena.mvar")  # as 0.4.3 named them
     before = listed()
     folders = [str(games), str(builtin_maps), str(maps)]
-    r = call("mcc_alphabetize", locations=[], folders=folders, built_in_first=True, dry_run=False)
-    check((games / "!Zebra Tag.bin").is_file() and (builtin_maps / "![Z] Arena.mvar").is_file(), "your own Built-in files get ! in front")
+    r = call("mcc_alphabetize", locations=[], folders=folders, official_first=True, dry_run=False)
+    check((games / "zz Zebra Tag.bin").is_file() and (builtin_maps / "zz [Z] Arena.mvar").is_file(), "your own Built-in files get zz in front, also in place of !")
     check(all((games / g.name).is_file() for g in stock_g), "the game's own files keep their names")
-    check(not any(f.name.startswith("!") for f in maps.iterdir()), "Saved ones don't get it")
-    everything = [f for d in (games, builtin_maps, maps) for f in d.iterdir()]
-    check(all(f.name.startswith("!") for f in sorted(everything, key=lambda f: f.name.lower())[:2]), "so they sort before everything else")
-    check(names(call("mcc_read_playlist")) == ["![Z] Arena.mvar"] and not call("mcc_read_playlist").get("missing"), "the playlist follows")
-    check(call("mcc_alphabetize", locations=[], folders=folders, built_in_first=True)["renames"] == [], "a second run changes nothing")
+    check(not any(f.name.startswith("zz ") for f in maps.iterdir()), "Saved ones don't get it")
+    official = json.loads((REPO / "mcp/rvt_mcp/protected_files.json").read_text(encoding="utf-8"))
+    mine = [f.name for d in (games, builtin_maps) for f in d.iterdir() if f.name.startswith("zz ")]
+    check(len(official) > 50 and len(mine) == 2 and all(o < m and o.lower() < m.lower() for o in official for m in mine), f"so all {len(official)} official names sort before them")
+    check(names(call("mcc_read_playlist")) == ["zz [Z] Arena.mvar"] and not call("mcc_read_playlist").get("missing"), "the playlist follows")
+    check(call("mcc_alphabetize", locations=[], folders=folders, official_first=True)["renames"] == [], "a second run changes nothing")
     off = call("mcc_alphabetize", locations=[], folders=folders, dry_run=False)
-    check((games / "Zebra Tag.bin").is_file() and (builtin_maps / "[Z] Arena.mvar").is_file(), "without the option, the ! goes away again")
+    check((games / "Zebra Tag.bin").is_file() and (builtin_maps / "[Z] Arena.mvar").is_file(), "without the option, the zz goes away again")
     call("mcc_restore_backup", backup_id=off["backup"])
     call("mcc_restore_backup", backup_id=r["backup"])
     check(listed() == before, "all of it can be undone")

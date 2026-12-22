@@ -46,7 +46,7 @@ or renamed. MCC's own files are never changed.
 - Every map and gametype in the workspace, Saved, Recents and Built-in, by in-game title, with search and filters.
 - Change titles and descriptions safely (a map's on its page, a gametype's in Edit Settings), and repair files that older String Editor versions damaged.
 - **Alphabetize** renames files to match their titles, shows every rename first, and can be undone. Projects and playlists follow the new names.
-  Your own Built-in files can go before Saved ones (`!` in front of the file name; titles stay the same).
+  MCC's own maps and gametypes stay first, then yours in Built-in (`zz` in front of the file name; titles stay the same), then Saved.
 - **Playlists:** see and change what the Custom Games Browser plays, keep your own, and only be offered maps the gametype allows. MCC saves its own
   copy over the file while it's open, so changes wait until it closes. Entries lost to a rename can be fixed. Names keep to MCC's 15 characters.
 - **Backups:** everything that was replaced, newest first, with Restore.

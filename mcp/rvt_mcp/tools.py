@@ -986,8 +986,9 @@ def mcc_set_playlist(entries=None, cancel_waiting=False):
              "the given locations (default saved and built_in) for the given kinds (default both). Stock built-in files are "
              "never renamed. Repeat-safe: a second run changes nothing. When files share a title, the one already named "
              "after it (or else the oldest) keeps the plain name and the others get their last-saved date, e.g. "
-             "'Title 2026-12-19 1154.bin'. built_in_first puts ! in front of the file names of the user's own files in Built-in, "
-             "so they're listed before Saved ones; titles stay the same, and a run without it takes the ! away again. "
+             "'Title 2026-12-19 1154.bin'. official_first puts 'zz ' in front of the file names of the user's own files in Built-in, "
+             "so MCC lists its own maps and gametypes before them (it always lists Built-in before Saved); titles stay the same, and a "
+             "run without it takes the 'zz ' away again. "
              "dry_run (default true) only returns the plan; a real run makes one backup "
              "that mcc_restore_backup undoes. Each rename lists from_path/to_path, to update anything that points at a file.",
              {"type": "object", "properties": {
@@ -996,10 +997,10 @@ def mcc_set_playlist(entries=None, cancel_waiting=False):
                  "kinds": {"type": "array", "items": {"type": "string", "enum": ["gametypes", "maps"]},
                            "default": ["gametypes", "maps"]},
                  "folders": {"type": "array", "items": {"type": "string"}, "description": "Extra folder paths to include."},
-                 "built_in_first": {"type": "boolean", "default": False},
+                 "official_first": {"type": "boolean", "default": False},
                  "dry_run": {"type": "boolean", "default": True},
              }})
-def mcc_alphabetize(locations=("saved", "built_in"), kinds=("gametypes", "maps"), folders=None, built_in_first=False, dry_run=True):
+def mcc_alphabetize(locations=("saved", "built_in"), kinds=("gametypes", "maps"), folders=None, official_first=False, dry_run=True):
     targets = []
     for kind in kinds:
         found = _folders(kind)
@@ -1013,8 +1014,8 @@ def mcc_alphabetize(locations=("saved", "built_in"), kinds=("gametypes", "maps")
         targets.append(p)
     if not targets:
         raise ToolError("None of those folders were found on this PC.")
-    built_in = [f.resolve() for f in (config.locations(k).get("built_in") for k in ("gametypes", "maps")) if f] if built_in_first else []
-    result = mcc_strings.alphabetize(targets, lambda f: mcc_strings.FIRST if Path(f).resolve() in built_in else "", dry_run)
+    built_in = [f.resolve() for f in (config.locations(k).get("built_in") for k in ("gametypes", "maps")) if f] if official_first else []
+    result = mcc_strings.alphabetize(targets, lambda f: mcc_strings.AFTER_OFFICIAL if Path(f).resolve() in built_in else "", dry_run)
     result["folders"] = [str(t) for t in targets]
     if not dry_run and result.get("renamed"):
         _follow_renames(result, [(r["from_path"], r["to_path"]) for r in result["renames"]])

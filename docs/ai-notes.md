@@ -193,5 +193,7 @@ The map tools only use it for names, ground height and pictures. If you script i
 
 - A map made from nothing with `map_new` and `map_edit` works in the game: King of the Hill played normally on it, so labels, zones, spawn points
   and physics written this way are right (2026-12-19).
-- Not tried in the game yet: an initial camera placed by `map_edit`, the 620-object map from [Big builds](#big-builds), a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
+- An initial camera placed by `map_edit` works: players see the view it's aimed at (2026-12-21, on the 621-object map from
+  [Big builds](#big-builds), which loads fine).
+- Not tried in the game yet: a blank map made from one of MCC's own maps (what you get on a PC with no saved Forge map), and teleporters, weapons with spare clips, and symmetry or "not at start" set by `map_edit`. They do read back correctly in two
   separate decoders.
