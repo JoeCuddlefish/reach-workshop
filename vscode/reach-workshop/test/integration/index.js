@@ -92,7 +92,8 @@ async function run() {
   });
 
   let scriptDoc;
-  await test("opens a new project's script (.lua) as Megalo", async () => {
+  await test("opens a new project's script (.rvt) as Megalo", async () => {
+    assert.ok(project.script.endsWith(".rvt"), project.script);
     scriptDoc = await vscode.workspace.openTextDocument(project.script);
     await vscode.window.showTextDocument(scriptDoc);
     await waitFor("the language switch", () => scriptDoc.languageId === "megalo", 10000);
@@ -576,7 +577,7 @@ async function run() {
     });
     assert.ok(names.includes("some script.lua"), names.join(", "));
     assert.ok(!names.includes("real lua.lua"), "plain Lua listed");
-    assert.ok(!names.some((n) => /Integration Test\.lua/.test(n)), "a linked script listed");
+    assert.ok(!names.some((n) => /Integration Test\.(rvt|lua)/.test(n)), "a linked script listed");
   });
 
   await test("Link suggests a gametype, builds over the one picked without asking more, and keeps settings in a file", async () => {

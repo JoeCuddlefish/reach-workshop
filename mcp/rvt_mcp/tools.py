@@ -290,7 +290,7 @@ def rvt_create_project(variant, script_file=None, folder=None, name=None, settin
     # Where everything goes, and what is in the way: nothing is written until all of it is fine.
     project_file = home / (name + projects.PROJECT_SUFFIX)
     settings_out = home / (name + projects.SETTINGS_SUFFIX)
-    script_out = home / script.name if script else home / (name + ".lua")
+    script_out = home / script.name if script else home / (name + ".rvt")
     in_mcc = [f.resolve() for f in (config.builtin_folder("gametypes"), config.saved_folder("gametypes")) if f]
     stays = not mcc_strings.is_protected(source) and (source.parent in in_mcc or source.is_relative_to(home))
     gametype = source if stays else home / (name + ".bin")
@@ -578,7 +578,7 @@ def rvt_settings_schema(section=None):
              "hot reload folder.",
              {"type": "object", "properties": {
                  "variant": VARIANT_ARG,
-                 "script_file": {"type": "string", "description": "Path to the script (.lua, .rvt, .megalo, .txt...)."},
+                 "script_file": {"type": "string", "description": "Path to the script (.rvt, .lua, .megalo, .txt...)."},
                  "script": {"type": "string", "description": "Alternatively, the Megalo source text."},
                  "settings": SETTINGS_ARG,
                  "settings_file": {"type": "string", "description": "Alternatively, a JSON file of settings to apply first."},

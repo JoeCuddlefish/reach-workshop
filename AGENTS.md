@@ -67,7 +67,7 @@ Then see which of these it is. A script is linked if a `.reach.json` file next t
    - **Gametype:** its title, and that it goes in Built-in, where it shows up after the game's menu is refreshed. `saved` (shows up after MCC
      restarts; File Share uploads from it) or another `folder` if they want that.
    - **VS Code:** adding the folder to their workspace. Leave it out if they don't use VS Code, or the folder is already in it.
-4. After the yes: save the script in the folder, `rvt_new_gametype` (`location: built_in`), `rvt_compile` for real with the settings, then
+4. After the yes: save the script in the folder as `.rvt`, `rvt_new_gametype` (`location: built_in`), `rvt_compile` for real with the settings, then
    `rvt_create_project`.
 
 ### A script that isn't linked yet

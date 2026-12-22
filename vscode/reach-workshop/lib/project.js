@@ -98,7 +98,7 @@ function retarget(file, renames) {
  * Creates a project folder for a gametype:
  *   <folder>/<name>/<name>.reach.json        the project
  *   <folder>/<name>/base/<original>.bin      a copy of the gametype, never changed
- *   <folder>/<name>/<name>.lua               its script, decompiled (.lua, as people name RVT scripts: "megalo" is the official tools' language)
+ *   <folder>/<name>/<name>.rvt               its script, decompiled (.rvt: Lua extensions mark errors in .lua, and "megalo" is the official tools' language)
  *   <folder>/<name>/<name>.reach-settings.json  its settings
  *   <folder>/<name>/<name>.bin               the build output (written by Build)
  * `client` is an McpClient. Returns the loaded project.
@@ -111,7 +111,7 @@ async function create(client, { source, folder, name, inlineIfs }) {
   fs.mkdirSync(path.join(dir, "base"), { recursive: true });
   const base = path.join(dir, "base", path.basename(source));
   fs.copyFileSync(source, base);
-  const script = path.join(dir, name + ".lua");
+  const script = path.join(dir, name + ".rvt");
   const settings = path.join(dir, name + SETTINGS_SUFFIX);
   await client.call("rvt_decompile", { variant: base, output_file: script });
   await client.call("rvt_get_settings", { variant: base, save_to: settings });

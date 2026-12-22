@@ -112,7 +112,7 @@ When setup finds one, it asks once, then:
 Compile a script into a gametype and send it to the game:
 
 ```powershell
-tools\compile-hot-reload.cmd "My Gametype.bin" "my_gametype.lua"
+tools\compile-hot-reload.cmd "My Gametype.bin" "my_gametype.rvt"
 ```
 
 Options: `--dst out.bin`, `--settings changes.json` (can be repeated), `--inline-ifs on|off`, `--no-hot-reload`.

@@ -83,7 +83,7 @@ A project is a small `<name>.reach.json` file next to the script:
 ```json
 {
   "variant": "base/My Gametype.bin",
-  "script": "my_gametype.lua",
+  "script": "my_gametype.rvt",
   "settings": "My Gametype.reach-settings.json",
   "output": "My Gametype.bin",
   "inline_ifs": false
