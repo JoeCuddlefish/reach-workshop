@@ -33,6 +33,7 @@ TYPES = ("object", "weapon", "grenade", "projectile", "powerup", "equipment", "a
          "fireteam 1 respawn zone", "fireteam 2 respawn zone", "fireteam 3 respawn zone", "fireteam 4 respawn zone",
          "safe zone", "kill zone", "camera position")
 TYPE_WEAPON, TYPE_TELEPORTERS, TYPE_LOCATION = 1, (12, 13, 14), 19
+TYPE_SPAWNS, TYPE_UNTOUCHED = (15,), (25, 26, 27)       # the second: safe and kill boundaries, and cameras
 
 
 class MapError(ValueError):

@@ -34,7 +34,7 @@ The map tools know nothing about any particular gametype. The person asking says
 | `map_items` | The names of the objects you can place on a base map. |
 | `map_edit` | Adds, changes and removes objects in one step that all works or changes nothing: position, rotation, label, spawn sequence, team, color, physics, zone, respawn time, spare clips and teleporters. |
 | `map_info` | What's on a map, and the full details of the objects you ask about. |
-| `map_check` | A map's labels against the ones a gametype uses, plus spawn points. |
+| `map_check` | A map's labels against the ones a gametype uses, plus spawn points. Also what's outside the base map's [barrier or safe zone](map-boundaries.md), above it or beside it, and spawn points in its kill volumes. |
 | `map_picture` | A picture of a map, markers included, without starting the game. |
 | `map_open` | Opens a map in Halo Map Studio's window, for a person to edit by hand. Backed up first. |
 

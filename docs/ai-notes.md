@@ -32,7 +32,8 @@ For many objects, write the changes to a JSON file with a script and pass `chang
 - Forge World has water, cliffs and a ceiling. "On the ground" means the first surface below the starting height, which can be a roof or
   the bottom of a lake. Always check the picture.
 - Every map has an invisible barrier (the soft ceiling) well inside the space where objects can go. Where it is on each map, and building above it on
-  purpose: [map-boundaries.md](map-boundaries.md).
+  purpose: [map-boundaries.md](map-boundaries.md). Pictures don't show it: `map_check` lists what's outside. Run it while you lay out a route, not only
+  at the end.
 - A blank map is made by emptying a map that's on the PC. MCC has none of its own on some base maps, such as Tempest: the user has to save one there
   in Forge first. An empty one is enough.
 - `map_picture` doesn't draw zones. Check their sizes in what `map_edit` returns.

@@ -3,7 +3,7 @@
 What Reach Workshop can do, in short. To start, see the [README](README.md); for how to use each part in VS Code, the
 [extension's guide](vscode/reach-workshop/README.md); for every AI tool, [docs/tools.md](docs/tools.md).
 
-Last updated: 2026-12-22 (one file opens everything; tells you about new versions; new projects use .rvt; setup cleans up after an old copy; F5 works from the sidebar; New Project lists your gametypes; map pictures, checks, new maps and Halo Map Studio in VS Code; titles edited on the map's page; AI can read Bungie's scripts; setup can install Python and connect Claude Code).
+Last updated: 2026-12-24 (the AI's map check knows each map's barrier, safe zone and kill zones; one file opens everything; tells you about new versions; new projects use .rvt; setup cleans up after an old copy; F5 works from the sidebar; New Project lists your gametypes; map pictures, checks, new maps and Halo Map Studio in VS Code; titles edited on the map's page; AI can read Bungie's scripts; setup can install Python and connect Claude Code).
 
 **Always:** offline play with Easy Anti-Cheat off. Only files are changed, never the game's memory. Every file is backed up before it's replaced
 or renamed. MCC's own files are never changed.
@@ -35,6 +35,7 @@ or renamed. MCC's own files are never changed.
 | See a map's objects, names, labels, budget and base map | ✓ | ✓ |
 | A picture without starting the game | ✓ | ✓ |
 | Check a map with a gametype: labels and spawn points | ✓ | ✓ |
+| Find what's outside a map's invisible barrier or safe zone, and spawn points in its kill zones | | ✓ |
 | Make an empty map on a base map | ✓ | ✓, or a copy of a map |
 | Add, change and remove objects | in Halo Map Studio, one click away | ✓ position, rotation, label, spawn sequence, team, color, physics, zone, respawn time, spare clips, teleporters |
 

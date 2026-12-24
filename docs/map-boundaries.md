@@ -19,7 +19,7 @@ tenths, so multiply by 10 there. Firefight and campaign maps aren't here. Measur
 | Highlands | -59.3 to 65.8 / -42.4 to 42.9 / -39.3 to 14.2 | -465.5 to 592.1 / -636 to 195.4 / -81.9 to 260.7 | 246.5 | 116 |
 | Penance | -18.8 to 15.3 / -20.8 to 17.3 / -27.8 to 12.9 | -92.9 to 79.5 / -92.4 to 71.7 / -65.1 to 98.6 | 85.7 | 112 |
 | Powerhouse | 101.1 to 165.6 / 214.4 to 268.1 / 24.6 to 49.2 | -19.2 to 206.4 / 2.8 to 310.8 / -0.7 to 83.3 | 34.1 | 123 |
-| Reflection | not measured | -43.8 to -11 / -194.9 to -157.2 / 198.7 to 260.3 | | 117 |
+| Reflection | none | -43.8 to -11 / -194.9 to -157.2 / 198.7 to 260.3 | | 117 |
 | Ridgeline | -43.8 to 38.5 / -51.7 to 53.1 / -83.2 to -4.1 | -1380.7 to 1123.1 / -1176.5 to 322.2 / -306.8 to 515.8 | 519.9 | 232 |
 | Solitary | -23.4 to 14.1 / -20.3 to 17.1 / -7.1 to 7.8 | -2741.6 to 2694.8 / -2810.2 to 2672.1 / -402 to 59.2 | 51.4 | 197 |
 | Spire | -220 to -27.2 / -475.7 to -252.7 / -139.8 to -9.7 | -807.5 to 19.2 / -846.4 to -239.3 / -175.4 to 21.7 | 31.4 | 100 |
@@ -28,8 +28,12 @@ tenths, so multiply by 10 there. Firefight and campaign maps aren't here. Measur
 | Zealot | -15.8 to 18.2 / -22.6 to 25.4 / -5.9 to 13.3 | -26.8 to 26.8 / -21.2 to 18 / -7.7 to 14.3 | 1.0 | 109 |
 
 - **Barrier:** the outer limits of the invisible wall and ceiling around the map, from its own mesh. The real shape is irregular and lies inside
-  these limits, so a point inside them can still be outside the barrier. Checked against 335 maps: on 301 of them every spawn point is inside
+  these limits, so a point inside them can still be outside the barrier. `map_check` tests spawn points and labeled objects against the real shape.
+  Checked against 335 maps: on 301 of them every spawn point is inside
   these limits. The rest have some or all of them outside, such as the four maps below.
+- **Kill volumes and safe zone** (not in the table): each map also has places that kill players, such as all the water on Forge World, up to `z` 1.7
+  to 1.9, and a safe zone that kills players who leave it. Neither kills [invincible players](#building-above-the-barrier). `map_check` lists the
+  spawn points in the first, and what's outside the second.
 - **Object space:** where a map file can store an object. It's also `bounds` in `map_info`. Some files say -20000 to 20000 there, which only means
   that no real limits were saved with them: use this table instead.
 - **Room above:** object space left over the top of the barrier.
@@ -38,16 +42,25 @@ tenths, so multiply by 10 there. Firefight and campaign maps aren't here. Measur
 
 ## Building above the barrier
 
-The barrier stops players who are inside it. Someone who spawns above it isn't held back by it, which makes room for sky maps and very long
-courses. Maps are already played there: Ellul, Prolonged, Think Twice and Unconquered come with MCC, and all their spawn points are above Forge
+From above, the barrier only works one way. Players who start up there aren't held back by it and can fall through it into the map, but they can't
+get back up. That makes room for sky maps, very long courses, and drops into the map from high up. Off to the side, nothing brings a player back in.
+Maps are already played there: Ellul, Prolonged, Think Twice and Unconquered come with MCC, and all their spawn points are above Forge
 World's barrier, at `z` 80 to 93. Look at one with `map_info` before you build your own (`forgeworld_ellul_031.mvar`, `forgeworld_prolonged_031.mvar`,
 and so on, in MCC's `hopper_map_variants` folder).
 
 - **Forge World:** everything above `z` 75.3 is over the barrier, with 42 units of room.
-- **Breakneck** has the most room: 2015 units. It has fewer pieces, but `block_5x5_flat` and nine ramps are there.
-- **Do players die up there?** Not on Forge World, going by those four maps: they're made for ordinary gametypes, and Ellul has no boundary objects at
-  all. Other maps haven't been checked, so try it there with a few blocks and a spawn point first. A gametype can make players
-  invincible to be safe, with `current_player.biped.set_invincibility(1)` every tick.
+- **Breakneck** has the most room: 2015 units. It has fewer pieces, but `block_5x5_flat` and nine ramps are there. Players have to be invincible: its
+  safe zone ends at `z` 24.9, and it kills at once.
+- **Do players die up there?** Only outside the safe zone, or in one of the map's kill volumes (some of Forge World's reach over the barrier).
+  Forge World's safe zone goes up to `z` 96.7, so those four maps are inside it. Higher than that, players have about ten seconds, as in a soft kill
+  boundary. That's plenty to fall back in: 10 units take about 2 seconds, and 100 take 7. It goes wrong when a floor holds them up there.
+  `map_check` says how far the fall is.
+- **Other maps' safe zones**, going by their files (not tried in the game): Boardwalk, Boneyard, Breakpoint, Countdown, Highlands, Powerhouse, Spire
+  and Tempest give a countdown too (Breakpoint kills at once further out). Anchor 9, Battle Canyon, Breakneck, Condemned, High Noon, Penance,
+  Reflection, Ridgeline, Solitary, Sword Base and Zealot kill at once.
+- **Invincible players:** with `current_player.biped.set_invincibility(1)` every tick, nothing here kills them: no safe zone, kill volume or Forge
+  boundary. The "Invulnerable" damage resistance trait doesn't do that. They can also go under Forge World's water. That's fine for some modes and a
+  problem for others, because then only the script can bring back someone who fell in.
 - **Falling:** don't count on anything to stop players who fall. Put a kill boundary (`spawning_kill`) under the build, or a safe boundary (`spawning_safe`) around it,
   as Prolonged and Think Twice do. Those don't kill invincible players, so for them the script has to bring back anyone who falls.
 - **Spawn points** have to be up there too. A gametype that places players itself may put them back under the barrier.

@@ -3,9 +3,11 @@
 Nothing here knows about any particular gametype. What a map needs is up to the person asking, or the gametype's script.
 """
 import math
+import re
 from collections import Counter
 from dataclasses import replace
 
+from . import basemap
 from . import mapfile as mf
 from . import mapstudio
 
@@ -14,6 +16,11 @@ DEFAULT_LIFT = 0.05     # keeps an object placed on the ground from sinking into
 FIELDS = {"item", "x", "y", "z", "drop_from", "yaw", "pitch", "roll", "label", "sequence", "team", "color", "physics", "symmetry",
           "at_start", "respawn", "shape", "spare_clips", "channel", "users"}
 FILTERS = {"slots", "label", "item", "team", "sequence", "all"}
+SPAWNS = ("spawning_initial", "spawning_respawn")
+UNTOUCHED = ("spawning_camera", "spawning_kill", "spawning_safe")     # players don't have to get to these
+LISTED = 10             # objects in each of map_check's lists
+GRAVITY = 4.1713        # world units per second, every second
+COUNTDOWN = 10          # seconds a player has in a soft kill boundary
 
 
 def _names(m, needed=False):
@@ -303,10 +310,105 @@ def edit(m, map_path, add=(), change=(), remove=(), title=None, description=None
     return [describe(m, slots[id(o)], o, names) for o in touched if id(o) in slots], notes
 
 
-# --- against a gametype -----------------------------------------------------------------------------
+# --- checking ----------------------------------------------------------------------------------------
 
-def check(m, settings):
-    """How the map's labels compare with the Forge labels a gametype defines."""
+def _is(o, names, prefixes, types):
+    """Whether an object is one of these items: by name, or by the game's own type numbers when there are no names."""
+    return names[o.item].startswith(prefixes) if o.item in names else o.type in types
+
+
+def _calls(script):
+    """Every different way a decompiled script calls set_invincibility, a player's biped first."""
+    return sorted(set(re.findall(r"[\w.\[\]]+\.set_invincibility\([^)]*\)", script)), key=lambda c: (".biped." not in c, c))
+
+
+def _seconds(fall):
+    """How long a fall takes, from standing still."""
+    return round(math.sqrt(2 * fall / GRAVITY), 1)
+
+
+def out_of_bounds(m, names, calls=None):
+    """Spawn points and labeled objects outside the base map's barrier or safe zone, and spawn points in its kill volumes.
+    calls: how the gametype's script calls set_invincibility, if that's known."""
+    base_name, path = mapstudio.base_maps().get(m.map_id, (mapstudio.base_map_name(m.map_id), None))
+    try:
+        if not path:
+            raise basemap.BaseMapError(f"The base map ({base_name}) isn't installed.")
+        base = basemap.load(path)
+    except basemap.BaseMapError as e:
+        return {k: {"not_checked": str(e)} for k in ("outside_barrier", "outside_safe_zone", "in_kill_volumes")}
+
+    spawns = [(s, o) for s, o in m.objects() if _is(o, names, SPAWNS, mf.TYPE_SPAWNS)]
+    spawn_slots = {s for s, _ in spawns}
+    labeled = [(s, o) for s, o in m.objects() if s not in spawn_slots and o.label is not None and not _is(o, names, UNTOUCHED, mf.TYPE_UNTOUCHED)]
+    unless = "unless the script makes them invincible with biped.set_invincibility(1). " + (
+        "" if calls is None else "This script never calls it. " if not calls else f"This script has {', '.join(calls[:3])}. ") + \
+        "The Invulnerable damage resistance trait doesn't protect from this."
+
+    def row(slot, o, **more):
+        return {**{k: v for k, v in describe(m, slot, o, names).items() if k in ("slot", "item", "x", "y", "z", "label", "shape")}, **more}
+
+    def split(find, distance=None):
+        """What's outside: above, from where a straight fall leads back in, or beside or below. find(position) gives None for what's
+        inside, else (kills at once, how far to fall or None). Returns that, the spawn points' longest fall, and whether any kills at once."""
+        above, beside, at_once = [], [], False
+        for kind, group in (("spawn_points", spawns), ("labeled_objects", labeled)):
+            for s, o in group:
+                hit = find(m.position(o))
+                if hit:
+                    at_once = at_once or hit[0]
+                    (beside if hit[1] is None else above).append((kind, s, o, hit[1]))
+        above.sort(key=lambda a: (a[0] != "spawn_points", -a[3]))
+        out = {}
+        for side, found in (("above", above), ("beside_or_below", beside)):
+            out[side] = {k: sum(f[0] == k for f in found) for k in ("spawn_points", "labeled_objects")}
+            if found:
+                out[side]["listed"] = [row(s, o, **({"fall": round(fall, 2), "seconds": _seconds(fall)} if fall is not None else
+                                                    {"outside_by": round(distance(m.position(o)), 2)} if distance else {}))
+                                       for _, s, o, fall in found[:LISTED]]
+        return out, max((fall for kind, _, _, fall in above if kind == "spawn_points"), default=None), at_once
+
+    if base.barrier:
+        barrier, _, _ = split(lambda p: None if base.inside(p) else (False, base.fall_inside(p)), base.outside_by)
+        note = []
+        if "listed" in barrier["above"]:
+            note.append("Above the barrier (soft ceiling) is a normal place to build: players who start there fall through it, and can't get back up.")
+        if "listed" in barrier["beside_or_below"]:
+            note.append("Beside or below it, players inside the barrier can't get out to these, and nothing brings back a player who starts there. "
+                        "outside_by is from the object's own position: a wall or zone bigger than that can still reach in.")
+            if spawns and barrier["beside_or_below"]["spawn_points"] == len(spawns):
+                note.append("With every spawn point there, it may be on purpose, as on some of MCC's own maps.")
+        if note:
+            barrier["note"] = " ".join(note)
+    else:
+        barrier = {"not_checked": f"{base_name} has no barrier."}
+
+    safe, longest, at_once = split(base.unsafe_at)
+    if any("listed" in side for side in safe.values()):
+        safe["kills"] = "at once" if at_once else "after a countdown"
+        note = [f"Outside {base_name}'s safe zone, players die {'at once' if at_once else f'after about {COUNTDOWN} seconds'}, {unless}"]
+        if longest is not None and at_once:
+            note.append("So falling back in doesn't save the ones who start above it.")
+        elif longest is not None:
+            note.append(f"The ones who start above it fall back in: at most {longest:.1f} units, about {_seconds(longest)} seconds" +
+                        (", which is too long." if _seconds(longest) >= COUNTDOWN else ". That's fine, unless a floor holds them up there for too long."))
+        if "listed" in safe["beside_or_below"]:
+            note.append("Nothing brings back players who are beside or below it.")
+        safe["note"] = " ".join(note)
+
+    killed = [(s, o, hit) for s, o in spawns if (hit := base.killed_at(m.position(o)))]
+    deadly = {"spawn_points": len(killed)}
+    if killed:
+        deadly["listed"] = [row(s, o, below_top=round(below, 2), kills="at once" if at_once else "after a countdown")
+                            for s, o, (at_once, below) in killed[:LISTED]]
+        deadly["note"] = (
+            f"{base_name}'s own kill volumes kill players who start in them, {unless} Invincible players can go right in, such as under Forge "
+            "World's water: fine for some modes, but only the script can bring back someone who fell in. below_top is how far up the volume ends. MCC's own maps have a few spawn points up to 0.11 below, on a shore, so that little may be harmless.")
+    return {"outside_barrier": barrier, "outside_safe_zone": safe, "in_kill_volumes": deadly}
+
+
+def check(m, settings, source=None):
+    """How the map's labels compare with the Forge labels a gametype defines, and what's out of bounds. source: its decompiled script."""
     script = settings["script"]
 
     def text(i):
@@ -330,13 +432,14 @@ def check(m, settings):
             problems.append(f"{name}: the map has {near[0]!r}, which differs in capitals")
         labels.append(row)
     known = {r["label"] for r in labels}
-    names = _names(m)
-    spawns = sum(names.get(o.item, "").startswith(("spawning_initial", "spawning_respawn")) for _, o in m.objects())
+    names, calls = _names(m), None if source is None else _calls(source)
+    spawns = sum(names.get(o.item, "").startswith(SPAWNS) for _, o in m.objects())
     if names and not spawns:
         problems.append("the map has no spawn points (spawning_initial, spawning_respawn)")
     return {"map": m.title, "gametype": settings["metadata"]["title"], "problems": problems, "gametype_labels": labels,
             "labels_only_on_map": sorted(l for l in on_map if l not in known), "spawn_points": spawns,
-            "note": "This compares names and counts only. What each label does, and which sequences, teams and zones it needs, is "
+            **out_of_bounds(m, names, calls), **({} if calls is None else {"set_invincibility_calls": calls}),
+            "note": "Labels are compared by name and count only. What each label does, and which sequences, teams and zones it needs, is "
                     "up to the gametype's script: ask its author, or read it with rvt_decompile."}
 
 

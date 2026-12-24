@@ -65,6 +65,16 @@ def export_settings(variant):
         return json.loads(out.read_text(encoding="utf-8")), report
 
 
+def export_with_script(variant):
+    """The settings and the decompiled script, from one run. The script is None if it can't be decompiled."""
+    with tempfile.TemporaryDirectory(prefix="rvt-") as tmp:
+        out, script = Path(tmp) / "settings.json", Path(tmp) / "script.megalo"
+        ok, _, _ = run(variant, "--export-json", out, "--decompile", script, "--no-save")
+        if ok:
+            return json.loads(out.read_text(encoding="utf-8")), script.read_text(encoding="utf-8")
+    return export_settings(variant)[0], None
+
+
 def decompile(variant):
     with tempfile.TemporaryDirectory(prefix="rvt-") as tmp:
         out = Path(tmp) / "script.megalo"

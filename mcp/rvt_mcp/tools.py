@@ -1259,17 +1259,19 @@ map_edit_tool.__name__ = "map_edit"
 
 @server.tool("map_check",
              "Compare a map with a gametype: which of the gametype's Forge labels the map has objects for, which it lacks, any minimum the "
-             "gametype sets, and whether there are spawn points. It can't tell what a label does; that's in the script.",
+             "gametype sets, and whether there are spawn points. It can't tell what a label does; that's in the script. Also says which spawn "
+             "points and labeled objects are outside the base map's barrier (soft ceiling) or safe zone, above it (players fall back in) or beside "
+             "it, and which spawn points are in its kill volumes.",
              {"type": "object", "properties": {"map": MAP_ARG, "gametype": VARIANT_ARG}, "required": ["map", "gametype"]})
 @_map_errors
 def map_check(map, gametype):
     m = mapfile.MapFile.load(_resolve_map(map).read_bytes())
     path = _resolve_variant(gametype)
     try:
-        settings, _ = rvt.export_settings(path)
+        settings, script = rvt.export_with_script(path)
     except rvt.RVTError as e:
         raise ToolError(str(e), _report_view(e.report))
-    return map_edit.check(m, settings)
+    return map_edit.check(m, settings, script)
 
 
 @server.tool("map_picture",
