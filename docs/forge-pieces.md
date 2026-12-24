@@ -5,6 +5,7 @@ no rotation. How to measure others, and how to build with them: [ai-notes.md](ai
 
 Each range is where the piece ends, measured from its position. `-2 to 2` is centered; `0 to 2` starts at its position and goes one way.
 Rocks, sandbags and a few others aren't here: the measuring command gives no size for them.
+A size can include parts you don't walk on: `ramp_bridge_large` is 3.1 high, but the part you walk on only rises 2.5 over its length of 5.
 
 ## Blocks and floors
 

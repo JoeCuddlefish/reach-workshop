@@ -118,6 +118,7 @@ Start with **[AGENTS.md](AGENTS.md)**: which tool does what, the steps for a gam
 
 - [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs): the whole script language and function reference, made for AI, with 29 commented gametypes
 - [docs/ai-notes.md](docs/ai-notes.md): what usually goes wrong, and what fixes it
+- [docs/map-boundaries.md](docs/map-boundaries.md) and [docs/forge-pieces.md](docs/forge-pieces.md): each map's limits, and exact sizes of the building pieces
 - [docs/tools.md](docs/tools.md): every tool, one line each
 
 **Want to write Megalo the way Bungie did?** Get [MegaloEvolved](https://github.com/craftycodie/MegaloEvolved), an editor for the official `.txt`

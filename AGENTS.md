@@ -115,7 +115,11 @@ VS Code extension only lists the script with a Link button, and no Build or Hot 
 4. `map_check` against the gametype, then `map_picture`, and look at the picture.
 
 Steps in full, and what goes wrong: [docs/ai-notes.md](docs/ai-notes.md). For anything bigger than a test map, read its
-[Big builds](docs/ai-notes.md#big-builds) part first. Exact sizes of the building pieces: [docs/forge-pieces.md](docs/forge-pieces.md).
+[Big builds](docs/ai-notes.md#big-builds) part first. Look these up instead of guessing:
+
+- Exact sizes of the building pieces: [docs/forge-pieces.md](docs/forge-pieces.md)
+- Each map's soft ceiling, how far out objects can go, and building above the ceiling: [docs/map-boundaries.md](docs/map-boundaries.md)
+- How far and how high a player can jump: [Big builds](docs/ai-notes.md#big-builds), near the end
 
 ## Script reference
 

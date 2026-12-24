@@ -2,7 +2,7 @@
 
 What went wrong while building these with AI, and what fixed it. Start with [AGENTS.md](../AGENTS.md); read this before making a map or
 gametype. Last updated
-2026-12-21, with Halo Map Studio 1.8.0 and RVT 2.3.4.
+2026-12-23, with Halo Map Studio 1.8.0 and RVT 2.3.4.
 
 ## Ground rules
 
@@ -31,6 +31,8 @@ For many objects, write the changes to a JSON file with a script and pass `chang
 
 - Forge World has water, cliffs and a ceiling. "On the ground" means the first surface below the starting height, which can be a roof or
   the bottom of a lake. Always check the picture.
+- Every map has an invisible barrier (the soft ceiling) well inside the space where objects can go. Where it is on each map, and building above it on
+  purpose: [map-boundaries.md](map-boundaries.md).
 - A blank map is made by emptying a map that's on the PC. MCC has none of its own on some base maps, such as Tempest: the user has to save one there
   in Forge first. An empty one is enough.
 - `map_picture` doesn't draw zones. Check their sizes in what `map_edit` returns.
@@ -62,7 +64,8 @@ What worked for a map with 620 objects: a ring 100 units across, a tower inside 
 5. **Then make it playable** (below), with the [initial camera](#the-initial-camera) at the main view from step 1, run `map_check`, and look at close-ups from where players stand.
 
 **Limits.** A map holds 651 objects. Maps people play go right up to that, with as many as 340 of one piece. Every object has to be inside the map's
-`bounds` in `map_info`: on Forge World that's up to `z` 117.8.
+`bounds` in `map_info`: on Forge World that's up to `z` 117.8. If `bounds` says -20000 to 20000, that file has no real limits saved: use
+[map-boundaries.md](map-boundaries.md).
 
 **Sizes.** Exact sizes of 120 pieces: [forge-pieces.md](forge-pieces.md). A piece's position isn't always its middle. The biggest plain piece is
 `wall_coliseum`, 10 × 12. For a piece that's not there, or another base map:
@@ -94,6 +97,24 @@ Floor on the inside: position `center + r*R`, forward `s`, up `-r`.
 - Room above a ramp where it goes up through a floor: leave that part of the floor out.
 - A way back up for anyone who falls: a `teleporter_2way` on the ground and one above, on the same `channel`.
 - Pieces that shouldn't move need `physics: fixed`.
+- Rooms with walls and a roof: take pictures from inside each one. A wall that slid over a ledge doesn't show from outside, and passed every other check.
+
+**Can a player make that jump?** A Spartan with default traits, by the numbers in the game's own files:
+
+| | |
+|---|---|
+| Body | 0.65 tall (0.5 crouched), 0.35 wide, eyes at 0.6 |
+| Highest jump | 0.63 |
+| Running speed | 2.2 units a second; 3.57 after a second of sprint |
+| Steepest slope they can walk on | 50 degrees |
+| Longest running jump, landing 0.5 higher | 1.7 |
+| Landing 0.25 higher | 2.1 |
+| Landing at the same height | 2.4 |
+| Landing 1 lower | 3.1 |
+| Landing 2.5 lower | 3.9 |
+
+The jumps are worked out from those numbers, not tried in the game: `speed * (2.3 + sqrt(2.3² - 2 * 4.1713 * height)) / 4.1713`. They're the limit, from
+edge to edge, so keep normal jumps well under them. Elites jump higher (0.84) and are taller (0.79). A gametype can change speed, jump height and gravity.
 
 ## Make or change a gametype
 
@@ -103,6 +124,8 @@ Use the `rvt_*` tools, not the file format. The compiler is the judge: compile, 
 |---|---|---|
 | "Too many actions" for a script the user can compile. | RVT's "inline if-blocks" option changes the output, and theirs is set the other way. | Try the other `inline_ifs` value before shortening the script. |
 | A script won't compile into another gametype. | Widgets, traits and Forge labels are referred to by number and must already exist there. | Run `rvt_fit_script` first. |
+| The script finds nothing for a label that is on the map. | Labels of the gametype you started from can have rules of their own, and giving one a new name keeps them. `slayer_054.bin`'s second label only accepts health packs. | Write out every field of every label in the settings, not only `name`. `map_check` shows a label's rules. |
+| "Expected the start of a new condition", but the condition looks right. | It starts with a variable called `n` or `no`, which the compiler takes for the start of `not`. | Give it another name. |
 | Options, stats or labels vanished after changing settings. | Lists are replaced whole. | Send the complete list, not only the changed items. (Teams and loadouts are patched.) |
 | The script and gametype work, but VS Code lists the script without Build buttons. | Nothing links them: there's no `.reach.json` file. | Run `rvt_create_project`. A settings file needs the name `<name>.reach-settings.json`. |
 | A string can't be removed. | Something still uses it. The gametype's own name is in the same table. | Change the lists that use it first. |
