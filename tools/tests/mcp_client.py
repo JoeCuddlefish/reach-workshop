@@ -12,7 +12,7 @@ class Client:
     def __init__(self, env=None):
         e = dict(os.environ)
         e.update(env or {})
-        self.p = subprocess.Popen([sys.executable, str(REPO / "mcp" / "rvt_mcp_server.py")], stdin=subprocess.PIPE,
+        self.p = subprocess.Popen([os.environ.get("REACH_PYTHON") or sys.executable, str(REPO / "mcp" / "rvt_mcp_server.py")], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e, text=True, encoding="utf-8")
         self.next_id = 1
         self.log = []

@@ -405,11 +405,12 @@ def settle():
 
 
 def _start_watcher():
-    """Starts `python -m rvt_mcp.playlists`, which outlives this server: the AI app may be closed before MCC is."""
-    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    """Starts watch() in a program that outlives this server: the AI app may be closed before MCC is."""
     flags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
-    kw = dict(env=env, cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    cmd = [sys.executable, "-m", "rvt_mcp.playlists"]
+    kw = dict(cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Setup's Python takes no PYTHONPATH, so the folder is an argument.
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from rvt_mcp import playlists; playlists.watch()"
+    cmd = [sys.executable, "-c", code, str(Path(__file__).resolve().parents[1])]
     try:
         subprocess.Popen(cmd, creationflags=flags | 0x01000000, **kw)  # CREATE_BREAKAWAY_FROM_JOB
     except OSError:  # the app doesn't let its programs leave its job
@@ -530,7 +531,3 @@ def restored(paths):
     w["texts"].update(texts)
     _wait(w)
     return True
-
-
-if __name__ == "__main__":
-    watch()

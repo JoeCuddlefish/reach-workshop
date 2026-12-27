@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "rvt": {
-      "command": "python",
+      "command": "build/python/python.exe",
       "args": ["mcp/rvt_mcp_server.py"]
     }
   }

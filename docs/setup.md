@@ -11,12 +11,13 @@ Everything goes inside this folder, so deleting the folder removes it. Only the 
 
 | What | Where it goes | Needed for |
 |---|---|---|
+| [Python 3.13](https://www.python.org), its small portable version | `build\python` | Everything. Your PC doesn't need its own Python, and one you have isn't changed. |
 | [ReachVariantTool v2.3.4-hotreload.2](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.2) | `build\rvt` | Everything with gametypes. The official ReachVariantTool doesn't have the command line this uses. |
 | Reach Workshop extension | VS Code | Using it in VS Code |
 | [Halo Map Studio 1.8.0](https://github.com/Sopitive/HaloMapStudio/releases/tag/v1.8.0) | `Halo Map Studio` | Adding objects to maps, object names, map pictures |
 | [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | `rvt-ai-docs` | AI looking up script functions without the internet |
 
-To do it yourself: extract the first two zips so that `build\rvt\ReachVariantTool.exe` and `Halo Map Studio\hms-app.exe` exist. For the extension,
+To do it yourself: extract Python's [embeddable package](https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip), ReachVariantTool's zip and Halo Map Studio's zip so that `build\python\python.exe`, `build\rvt\ReachVariantTool.exe` and `Halo Map Studio\hms-app.exe` exist. For the extension,
 download the `.vsix` from the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases), then in VS Code open Extensions → **…** → **Install from VSIX…**.
 
 ## VS Code
@@ -36,7 +37,7 @@ If you installed VS Code after running setup, run setup again to get the extensi
 **Claude Code, in every folder:** say yes when setup asks, or run this once with your own path.
 
 ```powershell
-claude mcp add --scope user rvt -- python "C:\Reach Workshop\mcp\rvt_mcp_server.py"
+claude mcp add --scope user rvt -- "C:\Reach Workshop\build\python\python.exe" "C:\Reach Workshop\mcp\rvt_mcp_server.py"
 ```
 
 **VS Code's own chat:** it gets the tools from the extension.
@@ -47,7 +48,7 @@ claude mcp add --scope user rvt -- python "C:\Reach Workshop\mcp\rvt_mcp_server.
 {
   "mcpServers": {
     "rvt": {
-      "command": "python",
+      "command": "C:\\Reach Workshop\\build\\python\\python.exe",
       "args": ["C:\\Reach Workshop\\mcp\\rvt_mcp_server.py"]
     }
   }
@@ -61,7 +62,8 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | What you see | What to do |
 |---|---|
 | Windows warns about `setup.cmd`. | That's because it was downloaded. Read it first if you like (it's short), then choose **More info** → **Run anyway**. |
-| "Reach Workshop needs Python 3.10 or newer" | Press Enter to let setup install it. If that doesn't work, install [Python](https://www.python.org/downloads/) and tick **Add python.exe to PATH**. Then open a new window and run setup again. |
+| "Reach Workshop needs Python", or VS Code can't find it | Run `setup.cmd` and press Enter: it downloads its own. If python.org is blocked for you, install [Python](https://www.python.org/downloads/) with **Add python.exe to PATH** ticked, and run setup again. |
+| "The tools server stopped (exit code 9009)" | That's version 0.4.7 or older without Python on your PC's PATH. Run `setup.cmd` to update. |
 | MCC isn't found. | Set `MCC_INSTALL` (below) to the folder that has `haloreach` in it. |
 | Saved gametypes aren't found. | Save any gametype in Halo: Reach once. MCC makes the folder then. |
 | ReachVariantTool is there but doesn't start. | Install the [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). |

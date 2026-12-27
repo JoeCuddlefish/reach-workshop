@@ -5,7 +5,7 @@ tells you which tool does what and where to look things up. Read it before your 
 
 ## First
 
-1. You need the `rvt` MCP server (tools named `rvt_*`, `mcc_*` and `map_*`). If you don't have them, run `python tools/setup.py --check`
+1. You need the `rvt` MCP server (tools named `rvt_*`, `mcc_*` and `map_*`). If you don't have them, run `.\setup.cmd --check`
    in this folder: it says what's missing, and how to add the server to an AI app. Ask the user before you run it with `--yes`, which downloads and
    installs things.
 2. Ask what the user wants, in their words. For a gametype: how it's played, scored and won. For a map: which base map, and what the gametype

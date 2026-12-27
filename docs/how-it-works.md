@@ -74,12 +74,12 @@ tools\build-rvt.cmd
 
 ## Tests
 
-They work on copies in a temp folder, and need MCC and what setup downloads. The last two take files of yours; each file's first lines say how to run it.
+They work on copies in a temp folder, and need MCC, what setup downloads, and a normal Python 3.10 or newer. Set `REACH_PYTHON` to `build\python\python.exe` to run the server on setup's own. The last two take files of yours; each file's first lines say how to run it.
 
 | Run | What it checks |
 |---|---|
 | `python tools\tests\test_maps.py` | Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, each base map's barrier, kill volumes and safe zones can be read, and each map tool works |
-| `python tools\tests\test_setup.py` | Updating with `setup.cmd`: what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
+| `python tools\tests\test_setup.py` | `setup.cmd`: getting Python, updating, what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
 | `python tools\tests\test_bungie.py` | Searching Bungie's scripts, with a made-up Editing Kit |
 | `python tools\tests\test_playlists.py` | Playlist changes wait while MCC is open, and go in when it closes |
 | `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |

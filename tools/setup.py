@@ -4,7 +4,7 @@
   setup.cmd --check    only check; changes nothing
   setup.cmd --yes      don't ask
 
-Downloads go inside this folder: ReachVariantTool (build/rvt), Halo Map Studio and the script reference for AI (rvt-ai-docs).
+Downloads go inside this folder: Python (build/python), ReachVariantTool (build/rvt), Halo Map Studio and the script reference for AI (rvt-ai-docs).
 Programs are pinned to a version and checked against its SHA-256 before they're unpacked.
 
 Updates come from the newest release on GitHub. Only files in the release are replaced, and the old ones are backed up first.
@@ -31,6 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "mcp"))
 
+PYTHON = ("https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
+          "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38")  # setup.cmd gets the same one on a PC without Python
 RVT = ("https://github.com/JoeCuddlefish/ReachVariantEditor/releases/download/v2.3.4-hotreload.2/ReachVariantTool-v2.3.4-hotreload.2.zip",
        "aee99eee3e031d8106eaedc0319c2163fbda91d4429d66f6227ee045b80e7ce6")
 STUDIO = ("https://github.com/Sopitive/HaloMapStudio/releases/download/v1.8.0/HaloMapStudio-1.8.0-windows-x64.zip",
@@ -163,6 +165,20 @@ def fetch(source, target, holds):
         shutil.copytree(found.parent, target, dirs_exist_ok=True)
 
 
+def python_problem():
+    from rvt_mcp import config
+    try:
+        subprocess.run([str(config.PYTHON), "-c", ""], capture_output=True, check=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return "not downloaded yet"
+
+
+def server_command():
+    """What starts the tools server, for an AI app's settings."""
+    from rvt_mcp import config
+    return [str(config.PYTHON) if config.PYTHON.is_file() else "python", str(ROOT / "mcp" / "rvt_mcp_server.py")]
+
+
 def rvt_problem():
     from rvt_mcp import config, rvt
     if not config.RVT_EXE.is_file():
@@ -212,6 +228,7 @@ def note_folder():
 def parts():
     """(name, what it's for, problem or None, how to fix it or None, needed)"""
     from rvt_mcp import config
+    yield ("Python", "Reach Workshop's own, so you don't have to install it", python_problem, lambda: fetch(PYTHON, ROOT / "build/python", "python.exe"), True)
     yield ("ReachVariantTool", "reads, edits and compiles gametypes", rvt_problem,
            lambda: fetch(RVT, config.RVT_EXE.parent, "ReachVariantTool.exe"), True)
     if code_command():
@@ -337,7 +354,7 @@ def switch(app, file):
             backups.backup_files("switch_copy", [file])
             file.write_bytes(new.encode("utf-8"))
         return
-    for args in (("remove", "--scope", "user", "rvt"), ("add", "--scope", "user", "rvt", "--", "python", str(ROOT / "mcp" / "rvt_mcp_server.py"))):
+    for args in (("remove", "--scope", "user", "rvt"), ("add", "--scope", "user", "rvt", "--", *server_command())):
         done = claude(*args)
         if done.returncode:
             raise RuntimeError((done.stderr or done.stdout).strip()[:300])
@@ -384,7 +401,16 @@ def clean_up(a):
               + (f"Before you delete it, move out what's yours: {', '.join(yours[:6])}{', …' if len(yours) > 6 else ''}" if yours else "You can delete it."))
 
 
-def offer_claude(server):
+def pc_python():
+    """Whether Claude Code starts this copy with the PC's Python, as setup had it do before Reach Workshop had its own."""
+    from rvt_mcp import config
+    said = dict(re.findall(r"^\s*(\w+): *(.*?)\s*$", claude_has(), re.M))
+    return (config.PYTHON.is_file() and said.get("Command") == "python" and "User config" in said.get("Scope", "")
+            and Path(said.get("Args", "").strip('"')) == ROOT / "mcp" / "rvt_mcp_server.py"
+            and "=" not in claude_has())  # with environment variables of their own, it's left alone
+
+
+def offer_claude():
     """Claude Code finds the tools by itself in this folder. This is for every other folder. Returns whether it's connected there."""
     if not shutil.which("claude"):
         return False
@@ -393,7 +419,7 @@ def offer_claude(server):
             return True
         if not ask("\nUse the tools in Claude Code in every folder, not only this one?"):
             return False
-        done = claude("add", "--scope", "user", "rvt", "--", "python", str(server))
+        done = claude("add", "--scope", "user", "rvt", "--", *server_command())
         print("  Connected. Start a new chat to use them." if done.returncode == 0 else f"  That didn't work: {(done.stderr or done.stdout).strip()[:300]}")
         return done.returncode == 0
     except ERRORS as e:
@@ -415,7 +441,6 @@ def main():
 
     from rvt_mcp import config
     print("\nReach Workshop setup\n")
-    show(True, "Python", ".".join(map(str, sys.version_info[:3])))
     updated = offer_update(a)
     if updated is not None:
         return updated
@@ -464,6 +489,12 @@ def main():
     ready = mcc and not any(needed for *_, needed in missing)
     if ready:  # not before this copy works
         clean_up(a)
+        if not a.check and pc_python():
+            try:
+                switch("Claude Code", None)
+                print("  Claude Code now uses Reach Workshop's own Python.")
+            except ERRORS as e:
+                print(f"  Couldn't switch Claude Code to Reach Workshop's own Python: {e}")
         if code_command() and not a.check:
             try:
                 make_workspace()
@@ -475,14 +506,14 @@ def main():
         if WORKSPACE.exists():
             print(f'To open it later, double-click "{WORKSPACE.stem}" (with the VS Code icon) in this folder.')
     elif ready:
-        server = ROOT / "mcp" / "rvt_mcp_server.py"
-        everywhere = not a.check and not a.yes and offer_claude(server)
+        everywhere = not a.check and not a.yes and offer_claude()
+        command, server = server_command()
         print(f"""
 Use it in VS Code
   Open this folder{f', or double-click "{WORKSPACE.stem}" in it (with the VS Code icon)' if WORKSPACE.exists() else ""}. Then click the Reach icon on the left.
 Use it with AI
   Claude Code: {"open any folder and say what you want." if everywhere else "open this folder and say what you want."}
-  Other apps:  add an MCP server that runs  python "{server}"
+  Other apps:  add an MCP server that runs  "{command}" "{server}"
 
 More: README.md""")
     return 0 if ready else 1

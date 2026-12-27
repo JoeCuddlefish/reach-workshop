@@ -32,7 +32,6 @@ underneath, so you can switch between them.
 | Windows 10 or 11 | Required | |
 | Halo: The Master Chief Collection, with Halo: Reach | Required | Tested with the Steam version |
 | [VS Code](https://code.visualstudio.com) | To use it by hand | Setup installs the extension |
-| [Python](https://www.python.org/downloads/) 3.10 or newer | Required | Setup offers to install it |
 | [ReachVariantTool](https://github.com/JoeCuddlefish/ReachVariantEditor/releases), the build with hot reload | Required | Setup downloads it |
 | [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio) | For making maps, and pictures of them | Setup downloads it |
 | An AI app that can use MCP tools, such as [Claude Code](https://claude.com/claude-code) | To use it with AI | |

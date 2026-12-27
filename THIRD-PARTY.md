@@ -25,6 +25,7 @@ used. `mcp/rvt_mcp/hotreload.py` makes the same file with its own code.
 
 | Program | By | License |
 |---|---|---|
+| [Python](https://www.python.org), its embeddable package | Python Software Foundation | [PSF License](https://docs.python.org/3/license.html) |
 | [ReachVariantTool, build with hot reload](https://github.com/JoeCuddlefish/ReachVariantEditor/tree/headless-json-cli) | DavidJCobb, with additions by JoeCuddlefish | GPL-3.0 |
 | Halo Map Studio | Sopitive | PolyForm Noncommercial 1.0.0 |
 | [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | DavidJCobb's documentation, arranged by JoeCuddlefish | CC0, except the community scripts and snippets |

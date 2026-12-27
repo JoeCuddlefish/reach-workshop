@@ -12,6 +12,9 @@ def _env_path(name, default):
     return Path(value) if value else Path(default)
 
 
+# The Python that setup.cmd puts here, so nobody has to install one. The VS Code extension looks for it too (lib/python.js).
+PYTHON = _env_path("REACH_PYTHON", REPO_ROOT / "build" / "python" / "python.exe")
+
 # ReachVariantTool (downloaded by setup.cmd, or built with tools/build-rvt.cmd) and, for a build, the Qt DLLs it needs.
 RVT_EXE = _env_path("RVT_EXE", REPO_ROOT / "build" / "rvt" / "ReachVariantTool.exe")
 QT_BIN = _env_path("RVT_QT_BIN", REPO_ROOT / "deps" / "Qt" / "bin")

@@ -1,9 +1,11 @@
 """Tests how setup.cmd updates Reach Workshop and cleans up after old copies, in a temp folder. Needs no internet, and installs nothing.
+The part without Python on the PC needs the one that setup downloads.
 
   python tools/tests/test_setup.py
 
 The copies' setup is pointed at a release made here. VS Code is left out of PATH, and MCC is a stand-in.
 """
+import hashlib
 import json
 import os
 import re
@@ -77,7 +79,7 @@ env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("RVT_", 
 # Stands in for ReachVariantTool: any program that accepts --help.
 shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/curl.exe", tmp / "tool.exe")
 env.update(PATH=os.pathsep.join([str(Path(sys.executable).parent), str(Path(os.environ["SystemRoot"]) / "System32")]),
-           APPDATA=str(tmp / "roaming"), USERPROFILE=str(tmp / "profile"), MCC_INSTALL=str(tmp / "mcc"), RVT_EXE=str(tmp / "tool.exe"), REACH_HALO_MAP_STUDIO=str(tmp / "studio"), PYTHONIOENCODING="utf-8")
+           APPDATA=str(tmp / "roaming"), USERPROFILE=str(tmp / "profile"), MCC_INSTALL=str(tmp / "mcc"), RVT_EXE=str(tmp / "tool.exe"), REACH_PYTHON=sys.executable, REACH_HALO_MAP_STUDIO=str(tmp / "studio"), PYTHONIOENCODING="utf-8")
 
 
 def run(home, *args, keys=""):
@@ -207,6 +209,56 @@ try:
     code, out = run(home, "--yes")
     check(code == 0 and "couldn't check" in out and version(home) == "1.9.0", "no internet: the rest of setup still works", out)
 
+    print("[a PC without Python]")
+    ours = REPO / "build/python"
+    pinned = [re.search(rf'{a}(https://www\.python\.org/[^"]+)"', (REPO / f).read_text(encoding="utf-8"))[1] for f, a in (("setup.cmd", "URL="), ("tools/setup.py", '"'))]
+    sums = [re.search(p, (REPO / f).read_text(encoding="utf-8"))[1] for f, p in (("setup.cmd", 'SHA=([0-9a-f]{64})"'), ("tools/setup.py", r'PYTHON = \([^,]+,\s*"([0-9a-f]{64})"'))]
+    check(pinned[0] == pinned[1] and sums[0] == sums[1], "setup.cmd and setup.py get the same Python", f"{pinned}\n{sums}")
+    if not (ours / "python.exe").is_file():
+        print("  (the rest is skipped: run setup.cmd first)")
+    else:
+        make_zip(tmp / "python.zip", ours, ".")
+        there = dict(env)
+        without = {k: v for k, v in env.items() if k != "REACH_PYTHON"} | {"PATH": str(Path(os.environ["SystemRoot"]) / "System32")}
+
+        def fresh_copy(name, sha):
+            home = tmp / name
+            make_copy(home, "1.9.0")
+            url = (tmp / "python.zip").as_uri()
+            edit(home / "setup.cmd", r'^set "URL=.*$', f'set "URL={url.replace("%", "%%")}"')
+            edit(home / "setup.cmd", r'^set "SHA=.*$', f'set "SHA={sha}"')
+            edit(home / "tools/setup.py", r'^PYTHON = \("[^"]+",\n\s*"[^"]+"\)', f'PYTHON = ("{url}", "{sha}")')
+            return home
+
+        def swap(new):
+            env.clear()
+            env.update(new)
+
+        sha = hashlib.sha256((tmp / "python.zip").read_bytes()).hexdigest()
+        home = fresh_copy("no python & spaces", sha)
+        own = home / "build/python/python.exe"
+        swap(without)
+        before = contents(home)
+        code, out = run(home, "--check")
+        check(code == 1 and "needs Python" in out and contents(home) == before, "--check says so, and changes nothing", out)
+        code, out = run(home, keys="n\n\n")
+        check(code == 1 and "Download it into this folder" in out and contents(home) == before, "answering no changes nothing", out)
+        code, out = run(home, keys="\n\n\n")
+        check(code == 0 and own.is_file() and "Python: ready" in out and "Ready." in out and str(own) in out, "Enter downloads it, and setup goes on with it", out)
+        check(not (own.parent / "python.zip").exists(), "the download is deleted")
+        code, out = run(home, "--yes")
+        check(code == 0 and "needs Python" not in out and "Python: ready" in out, "running it again: it's used", out)
+        bad = fresh_copy("bad python", "0" * 64)
+        code, out = run(bad, "--yes")
+        check(code == 1 and "did not work" in out and not any((bad / "build/python").iterdir()), "a damaged download isn't used", out)
+        swap({k: v for k, v in there.items() if k != "REACH_PYTHON"})
+        home = fresh_copy("own python", sha)
+        code, out = run(home, "--check")
+        check(code == 1 and "Python: not downloaded yet" in out, "with Python on the PC: --check says ours isn't there", out)
+        code, out = run(home, keys="\n\n")
+        check(code == 0 and (home / "build/python/python.exe").is_file() and "Python... done" in out, "setup gets ours with everything else", out)
+        swap(there)
+
     print("[an old copy in another folder]")
     old, fresh = tmp / "Reach Workshop 1", tmp / "somewhere else" / "Reach Workshop"
     make_copy(old, "0.2.0")
@@ -228,10 +280,10 @@ try:
     (tmp / "bin/claude.cmd").write_text(f'@"{sys.executable}" "{tmp / "bin/claude.py"}" %*\n', encoding="utf-8")
     (tmp / "bin/claude.py").write_text("""import pathlib, sys
 s = pathlib.Path(__file__).with_name("server.txt")
-if sys.argv[2] == "add": s.write_text(sys.argv[-1])
+if sys.argv[2] == "add": s.write_text("\\n".join(sys.argv[-2:]))
 elif not s.is_file(): sys.exit(1)
 elif sys.argv[2] == "remove": s.unlink()
-else: print("rvt:\\n  Scope: User config (available in all your projects)\\n  Command: python\\n  Args: " + s.read_text())
+else: print("rvt:\\n  Scope: User config (available in all your projects)\\n  Command: {}\\n  Args: {}".format(*s.read_text().split("\\n")))
 """, encoding="utf-8")
     claude = tmp / "bin/server.txt"
     env["PATH"] += os.pathsep + str(tmp / "bin")
@@ -240,10 +292,10 @@ else: print("rvt:\\n  Scope: User config (available in all your projects)\\n  Co
         for f, text in files.items():
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(text.encode("utf-8"))
-        claude.write_text(str(at / "mcp" / "rvt_mcp_server.py"))
+        claude.write_text("python\n" + str(at / "mcp" / "rvt_mcp_server.py"))
 
     def same(files, at):
-        return all(f.read_bytes().decode("utf-8") == text for f, text in files.items()) and claude.read_text() == str(at / "mcp" / "rvt_mcp_server.py")
+        return all(f.read_bytes().decode("utf-8") == text for f, text in files.items()) and claude.read_text().split("\n")[1] == str(at / "mcp" / "rvt_mcp_server.py")
 
     pointing()
     before = contents(old)
@@ -259,6 +311,15 @@ else: print("rvt:\\n  Scope: User config (available in all your projects)\\n  Co
     code, out = run(fresh, keys="\n\n")
     check(code == 0 and "Old copy" not in out and "Switch" not in out, "running it again: nothing to clean up", out)
 
+    pointing({}, fresh)
+    code, out = run(fresh, "--check")
+    check(code == 0 and claude.read_text().startswith("python\n"), "Claude Code with the PC's Python: --check leaves it", out)
+    code, out = run(fresh, "--yes")
+    check(code == 0 and "uses Reach Workshop's own Python" in out and claude.read_text() == f"{env['REACH_PYTHON']}\n{fresh / 'mcp' / 'rvt_mcp_server.py'}",
+          "setup switches it to Reach Workshop's own", out)
+    code, out = run(fresh, "--yes")
+    check(code == 0 and "own Python." not in out, "once", out)
+
     make_copy(tmp / "newer", "2.0.0")
     newer = {code_settings: '{"reachWorkshop.toolsFolder": ' + slashes(tmp / "newer") + "}"}
     pointing(newer, tmp / "newer")
@@ -266,7 +327,7 @@ else: print("rvt:\\n  Scope: User config (available in all your projects)\\n  Co
     check(code == 0 and same(newer, tmp / "newer") and "Old copy" not in out, "a newer copy keeps its apps", out)
     pointing(at=tmp / "deleted")
     code, out = run(fresh, "--yes")
-    check(code == 0 and claude.read_text() == str(fresh / "mcp" / "rvt_mcp_server.py"), "a folder that's gone is replaced too", out)
+    check(code == 0 and claude.read_text().split("\n")[1] == str(fresh / "mcp" / "rvt_mcp_server.py"), "a folder that's gone is replaced too", out)
 
     inside = old / "Reach Workshop"
     shutil.copytree(fresh, inside)

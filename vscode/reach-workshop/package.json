@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -93,7 +93,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.4.7",
+          "title": "Reach Workshop 0.4.8",
           "icon": "media/reach.svg"
         }
       ]
@@ -824,8 +824,8 @@
         },
         "reachWorkshop.python": {
           "type": "string",
-          "default": "python",
-          "description": "The Python 3 command used to run the tools server."
+          "default": "",
+          "description": "The full path of another Python (3.10 or newer) to run the tools server with. Leave empty to use the one in the Reach Workshop folder."
         },
         "reachWorkshop.checkOnSave": {
           "type": "boolean",

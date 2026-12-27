@@ -17,7 +17,7 @@ class ToolError extends Error {
 class McpClient {
   /**
    * @param {object} opts
-   * @param {string} opts.python   Python command.
+   * @param {string | (() => Promise<string>)} opts.python   Python command, or what finds it each time the server starts.
    * @param {string} opts.server   Path to rvt_mcp_server.py.
    * @param {object} [opts.env]    Extra environment variables for the server.
    * @param {(line: string) => void} [opts.log]
@@ -35,7 +35,7 @@ class McpClient {
 
   _spawn() {
     const env = Object.assign({}, process.env, this.opts.env || {}, { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" });
-    const proc = cp.spawn(this.opts.python, ["-u", this.opts.server], { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const proc = cp.spawn(this.python, ["-u", this.opts.server], { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.proc = proc;
     proc.stdout.setEncoding("utf8");
     proc.stderr.setEncoding("utf8");
@@ -48,7 +48,7 @@ class McpClient {
       for (const p of this.pending.values()) p.reject(err);
       this.pending.clear();
     };
-    proc.on("error", (e) => fail(new Error(`Couldn't start the tools server with "${this.opts.python}": ${e.message}`)));
+    proc.on("error", (e) => fail(new Error(`Couldn't start the tools server with "${this.python}": ${e.message}`)));
     proc.on("exit", (code) => {
       this.log(`[server] exited with code ${code}`);
       fail(new Error(`The tools server stopped (exit code ${code}). See Reach: Show Log.`));
@@ -95,7 +95,11 @@ class McpClient {
 
   start() {
     if (!this.ready) {
-      this.ready = (async () => {
+      const ready = (async () => {
+        const { python } = this.opts;
+        this.python = await (typeof python === "function" ? python() : python);
+        if (this.ready !== ready) throw new Error("The tools server was stopped."); // while Python was looked for
+        this.log(`[server] starting with ${this.python}`);
         const init = await this._request("initialize", {
           protocolVersion: "2025-06-18",
           capabilities: {},
@@ -107,8 +111,9 @@ class McpClient {
         this.log(`[server] ${init.serverInfo ? init.serverInfo.name : "server"} ready: ${this.tools.size} tools`);
         return init;
       })();
-      this.ready.catch(() => {
-        this.ready = null;
+      this.ready = ready;
+      ready.catch(() => {
+        if (this.ready === ready) this.ready = null;
       });
     }
     return this.ready;

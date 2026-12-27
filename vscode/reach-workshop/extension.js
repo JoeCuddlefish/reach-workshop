@@ -13,6 +13,7 @@ const sounds = require("./lib/sounds");
 const projects = require("./lib/project");
 const updates = require("./lib/updates");
 const toolsFolder = require("./lib/toolsFolder");
+const python = require("./lib/python");
 const { ProjectsProvider, FilesProvider, BackupsProvider, LOCATIONS, FOLDERS, byTitle } = require("./lib/trees");
 const { OverviewPanel } = require("./lib/overview");
 const { SettingsPanel } = require("./lib/settingsForm");
@@ -55,17 +56,27 @@ class App {
   serverCommand() {
     const tools = this.toolsFolder();
     if (!tools) throw toolsFolder.missingError();
-    return { python: this.config().get("python") || "python", server: path.join(tools, toolsFolder.SERVER_SCRIPT), tools };
+    return { server: path.join(tools, toolsFolder.SERVER_SCRIPT), tools };
+  }
+
+  /** The command that starts Python, for the server in serverCommand(). */
+  python() {
+    return python.find(this.config().get("python"), this.serverCommand().tools);
+  }
+
+  /** Runs setup.cmd in a terminal: it installs and updates what Reach Workshop needs. */
+  runSetup(name) {
+    vscode.window.createTerminal({ name, cwd: this.toolsFolder(), shellPath: "cmd.exe", shellArgs: ["/c", ".\\setup.cmd"] }).show();
   }
 
   client() {
-    const { python, server } = this.serverCommand();
+    const { server } = this.serverCommand();
     const studio = this.config().get("haloMapStudio");
-    const key = `${python}\n${server}\n${studio}`;
+    const key = `${this.config().get("python")}\n${server}\n${studio}`;
     if (!this._client || this._clientKey !== key) {
       if (this._client) this._client.dispose();
       this._client = new McpClient({
-        python,
+        python: () => this.python(),
         server,
         env: studio ? { REACH_HALO_MAP_STUDIO: studio } : {},
         log: (l) => this.log.info(l),
@@ -154,9 +165,10 @@ function guard(app, fn) {
       return await fn(...args);
     } catch (e) {
       app.log.error(errorText(e));
-      const button = e && e.code === toolsFolder.MISSING ? "Choose Folder..." : "Show Log";
+      const button = { [toolsFolder.MISSING]: "Choose Folder...", [python.MISSING]: "Run Setup" }[e && e.code] || "Show Log";
       vscode.window.showErrorMessage(errorText(e), button).then((choice) => {
         if (choice === "Show Log") app.log.show();
+        else if (choice === "Run Setup") app.runSetup("Set Up Reach Workshop");
         else if (choice) vscode.commands.executeCommand("reachWorkshop.locateTools");
       });
     }
@@ -1323,7 +1335,7 @@ function activate(context) {
       vscode.window.showInformationMessage("Open a folder first.");
       return;
     }
-    const { python, server } = app.serverCommand();
+    const { server } = app.serverCommand();
     const file = path.join(wsf.uri.fsPath, ".mcp.json");
     let data = {};
     if (fs.existsSync(file)) {
@@ -1340,7 +1352,7 @@ function activate(context) {
       vscode.window.showInformationMessage(`${path.basename(file)} already gives AI agents the Reach tools.`);
       return;
     }
-    data.mcpServers.rvt = { command: python, args: [server.split(path.sep).join("/")] };
+    data.mcpServers.rvt = { command: await app.python(), args: [server.split(path.sep).join("/")] };
     fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n", "utf8");
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
     vscode.window.showInformationMessage(
@@ -1422,10 +1434,10 @@ function activate(context) {
       changed,
       vscode.lm.registerMcpServerDefinitionProvider("reachWorkshop.tools", {
         onDidChangeMcpServerDefinitions: changed.event,
-        provideMcpServerDefinitions: () => {
+        provideMcpServerDefinitions: async () => {
           try {
-            const { python, server } = app.serverCommand();
-            return [new vscode.McpStdioServerDefinition("Reach Workshop (ReachVariantTool)", python, ["-u", server], { PYTHONUTF8: "1" }, context.extension.packageJSON.version)];
+            const { server } = app.serverCommand();
+            return [new vscode.McpStdioServerDefinition("Reach Workshop (ReachVariantTool)", await app.python(), ["-u", server], { PYTHONUTF8: "1" }, context.extension.packageJSON.version)];
           } catch {
             return [];
           }
@@ -1477,7 +1489,7 @@ function activate(context) {
     const setup = folder && fs.existsSync(path.join(folder, "setup.cmd"));
     const pick = await vscode.window.showInformationMessage(`Reach Workshop ${found.name} is out. You have ${current}.`, ...(setup ? ["Update"] : []), "What's New");
     if (pick === "What's New") await vscode.env.openExternal(vscode.Uri.parse(found.url));
-    if (pick === "Update") vscode.window.createTerminal({ name: "Update Reach Workshop", cwd: folder, shellPath: "cmd.exe", shellArgs: ["/c", "setup.cmd"] }).show();
+    if (pick === "Update") app.runSetup("Update Reach Workshop");
   };
   if (context.extensionMode !== vscode.ExtensionMode.Test) setTimeout(() => checkForUpdate().catch((e) => app.log.info(`Checking for a new version: ${errorText(e)}`)), 5000);
 
