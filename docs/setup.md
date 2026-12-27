@@ -71,6 +71,7 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | A new map or gametype isn't in the game. | Built-in ones show up when you leave the menu and come back. Saved ones need MCC to restart. |
 | "There's no map on … here to start from" | Open that map in Forge and save it once. It can be empty. |
 | Load Game Variant isn't in the pause menu. | Start MCC with Easy Anti-Cheat off, and be in a custom game that uses the gametype. |
+| MCC says a hot reload "contains bad data". | Version 0.4.8 and older could do that when a gametype was more than about 95% full. Run `setup.cmd` to update. |
 | My folders are gone from VS Code. | Your files are safe, only the list is gone. Double-click **Reach Workshop** in its folder, and add the ones that are missing. |
 | VS Code says it can't find the Reach Workshop folder. | Run `setup.cmd` again, for example after moving the folder. Or click **Choose Folder…** and pick this folder. |
 

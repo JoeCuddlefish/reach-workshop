@@ -49,6 +49,9 @@ It works the way [Universal Gametype Editor](https://github.com/Sopitive/Univers
 file in `%USERPROFILE%\AppData\LocalLow\MCC\Temporary\HaloReach\HotReload`, and MCC reads it when the player picks Load Game Variant and OK. It refuses while MCC
 and Easy Anti-Cheat are both running.
 
+MCC says the file "contains bad data" when it's over 20,480 bytes, or when the gametype needs even one bit more than the file has. Universal
+Gametype Editor always sends 19,222 bytes, which is too few for a gametype that's more than about 95% full. Those are sent whole.
+
 ## Titles
 
 A title is stored twice: in the file's header, and packed into the data block as big-endian UTF-16. `mcc_set_strings` writes both by position and
@@ -83,6 +86,7 @@ They work on copies in a temp folder, and need MCC, what setup downloads, and a 
 | `python tools\tests\test_bungie.py` | Searching Bungie's scripts, with a made-up Editing Kit |
 | `python tools\tests\test_playlists.py` | Playlist changes wait while MCC is open, and go in when it closes |
 | `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |
+| `python tools\tests\test_hot_reload.py` | The hot reload file is complete, also when a gametype is nearly full |
 | `node vscode\reach-workshop\test\unit.js` | The extension's own parts, against the real server |
 | `node vscode\reach-workshop\test\run-integration.js` | The extension inside a separate, throwaway VS Code |
 | `tools\tests\roundtrip_json.py` | Settings survive export and import, for a folder of gametypes |

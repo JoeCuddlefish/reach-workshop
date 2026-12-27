@@ -20,9 +20,10 @@ from pathlib import Path
 
 from . import backups, config
 
-# Length of UGE's `header` constant (MainWindow.xaml.cs): the _blf and chdr blocks, the mpvr
-# block header, SHA-1 and length fields, and the first byte of the mpvr bitstream.
-UGE_HEADER_LENGTH = 793
+# Where the game variant's data starts in a .bin, after the _blf and chdr blocks and the mpvr block's header, SHA-1 and length.
+DATA_START = 792
+MCC_MAX_BYTES = 0x5000  # MCC doesn't load a bigger .mglo. It's also the size of a .bin's data.
+UGE_BYTES = 19222  # what UGE always sends
 
 EAC_PROCESS_NAMES = ("easyanticheat.exe", "easyanticheat_eos.exe")
 MCC_PROCESS_NAME = "mcc-win64-shipping.exe"
@@ -34,27 +35,16 @@ IN_GAME_STEPS = (
 
 
 def bin_to_mglo(data):
-    """UGE's ConvertToMglo: strip the header, trim, and shift the bitstream right by 4 bits.
+    """The game variant's data without its first 4 bits (which kind of variant it is), as MCC reads it from a .mglo.
 
-    Byte for byte the same as UGE, except that UGE's fixed trim (19222 bytes for a file of the usual
-    size) would cut off the end of a game variant whose data is longer than that; this keeps it.
+    MCC says the file "contains bad data" if it needs even one bit more than there is, and a gametype can end in zeros, so they
+    don't tell where it ends. UGE's size is used while the data clearly ends before it. Otherwise it's all of it.
     """
-    length = len(data) - UGE_HEADER_LENGTH - 1
-    if len(data) > 10000:
-        length -= 1273
-    if length <= 0:
-        raise ValueError("File is too small to be a game variant.")
-    block_end = 0x2F0 + int.from_bytes(data[0x2F4:0x2F8], "big")
-    last = len(data[:block_end].rstrip(b"\0")) - 1  # last byte of data in the mpvr block
-    needed = last - UGE_HEADER_LENGTH + 2            # +1 for the nibble the shift carries into the next byte
-    length = max(length, min(needed, block_end - UGE_HEADER_LENGTH))
-    out = bytearray(data[UGE_HEADER_LENGTH:UGE_HEADER_LENGTH + length])
-    previous_upper = 0
-    for i in range(len(out)):
-        current_lower = (out[i] << 4) & 0xFF
-        out[i] = ((out[i] >> 4) | previous_upper) & 0xFF
-        previous_upper = current_lower
-    return bytes(out)
+    block = data[DATA_START:0x2F0 + int.from_bytes(data[0x2F4:0x2F8], "big")]
+    if not 0 < len(block) <= MCC_MAX_BYTES:
+        raise ValueError(f"The game variant's data is {len(block)} bytes. MCC takes 1 to {MCC_MAX_BYTES}.")
+    out = bytes((a << 4 | b >> 4) & 0xFF for a, b in zip(block, block[1:] + b"\0"))
+    return out if any(out[UGE_BYTES - 300:]) else out[:UGE_BYTES]
 
 
 def _process_names():
