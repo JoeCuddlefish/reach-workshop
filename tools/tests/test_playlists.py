@@ -8,13 +8,11 @@ import json
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
-from mcp_client import Client, REPO
-
-sys.path.insert(0, str(REPO / "mcp"))
-from rvt_mcp import config  # noqa: E402
+from mcp_client import Client, REPO, mcc as mcc_folder
 
 failures = []
 
@@ -27,8 +25,8 @@ def check(ok, what):
 
 tmp = Path(tempfile.mkdtemp(prefix="reach-playlists-"))
 built_in = tmp / "mcc" / "haloreach"
-stock_g = sorted(config.builtin_folder("gametypes").glob("*_054.bin"))[:2]
-stock_m = sorted(config.builtin_folder("maps").glob("*.mvar"))[0]
+stock_g = sorted((mcc_folder() / "game_variants").glob("*_054.bin"))[:2]
+stock_m = sorted((mcc_folder() / "map_variants").glob("*.mvar"))[0]
 for kind in ("game_variants", "map_variants"):
     (built_in / kind).mkdir(parents=True)
 for g in stock_g:
@@ -106,7 +104,11 @@ try:
     check("playlist_waiting" in r and names(pl["waiting"]) == ["two renamed.mvar"], "a rename follows in the waiting playlist")
     time.sleep(3)
     playlist.write_text(old, encoding="utf-8")  # MCC saves its own copy
-    client.close() if hasattr(client, "close") else None  # the AI app is closed: the watcher goes on
+    client.close()  # the AI app is closed: the watcher goes on
+    rest = threading.Thread(target=client.p.stdout.read, daemon=True)
+    rest.start()
+    rest.join(5)
+    check(not rest.is_alive(), "what waits for MCC doesn't keep the server's output open")
     mcc.unlink()
     check(wait_until(lambda: not waiting.exists() and playlist.read_text(encoding="utf-8") != old), "goes in by itself after MCC closes, with the AI app closed")
     client = Client(env)
@@ -156,7 +158,7 @@ try:
     check((games / "zz Zebra Tag.bin").is_file() and (builtin_maps / "zz [Z] Arena.mvar").is_file(), "your own Built-in files get zz in front, also in place of !")
     check(all((games / g.name).is_file() for g in stock_g), "the game's own files keep their names")
     check(not any(f.name.startswith("zz ") for f in maps.iterdir()), "Saved ones don't get it")
-    official = json.loads((REPO / "mcp/rvt_mcp/protected_files.json").read_text(encoding="utf-8"))
+    official = json.loads((REPO / "mcp/src/protected_files.json").read_text(encoding="utf-8"))
     mine = [f.name for d in (games, builtin_maps) for f in d.iterdir() if f.name.startswith("zz ")]
     check(len(official) > 50 and len(mine) == 2 and all(o < m and o.lower() < m.lower() for o in official for m in mine), f"so all {len(official)} official names sort before them")
     check(names(call("mcc_read_playlist")) == ["zz [Z] Arena.mvar"] and not call("mcc_read_playlist").get("missing"), "the playlist follows")

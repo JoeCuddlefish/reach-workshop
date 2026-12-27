@@ -1,9 +1,10 @@
-"""Launcher for the rvt-mcp server: python mcp/rvt_mcp_server.py [serve | compile ... | hot-reload ...]"""
-import os
+"""For AI apps that still start Reach Workshop's tools with Python, as before 0.5.0. It only starts build/reach-workshop.exe, which has them
+now and needs no Python. setup.cmd switches the apps it knows to that."""
+import subprocess
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from rvt_mcp.__main__ import main  # noqa: E402
-
-sys.exit(main())
+exe = Path(__file__).resolve().parents[1] / "build" / "reach-workshop.exe"
+if not exe.is_file():
+    sys.exit(f"{exe} isn't there. Run setup.cmd in {exe.parents[1]} to get it.")
+sys.exit(subprocess.run([str(exe), *sys.argv[1:]]).returncode)

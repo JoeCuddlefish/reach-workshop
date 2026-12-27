@@ -147,7 +147,7 @@ Editing Kit) are in a different language, which these tools don't compile. For s
 
 | Folder | What's in it |
 |---|---|
-| `mcp/` | The AI tools (an MCP server; Python, nothing to install). `rvt_mcp/tools.py` defines every tool. |
+| `mcp/` | The AI tools: an MCP server in Rust, `build/reach-workshop.exe`. `src/tools/` has every tool. `rvt_mcp/` lets Python scripts call them. |
 | `vscode/reach-workshop/` | The VS Code extension. It runs the same tools. |
 | `docs/` | [setup](docs/setup.md), [tools](docs/tools.md), [lessons for AI](docs/ai-notes.md), [how it works](docs/how-it-works.md) |
 | `tools/` | Setup, command line and tests |

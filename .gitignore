@@ -1,5 +1,6 @@
 # Downloaded or built by setup.cmd and tools/build-rvt.cmd
 /build/
+/mcp/target/
 /deps/
 /Halo Map Studio/
 /rvt-ai-docs/

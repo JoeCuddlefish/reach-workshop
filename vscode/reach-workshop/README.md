@@ -99,7 +99,6 @@ and checking of its own.
 | Setting | Default | |
 |---|---|---|
 | `reachWorkshop.toolsFolder` | (found automatically) | The folder you put Reach Workshop in. |
-| `reachWorkshop.python` | (Reach Workshop's own) | The full path of another Python (3.10 or newer) to use. |
 | `reachWorkshop.haloMapStudio` | (found automatically) | Halo Map Studio's folder. |
 | `reachWorkshop.checkOnSave` | `true` | Test compile scripts when you save them. |
 | `reachWorkshop.sounds` | `true` | Quiet sounds when a build finishes, reaches MCC or fails. |

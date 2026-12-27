@@ -11,13 +11,15 @@ Everything goes inside this folder, so deleting the folder removes it. Only the 
 
 | What | Where it goes | Needed for |
 |---|---|---|
-| [Python 3.13](https://www.python.org), its small portable version | `build\python` | Everything. Your PC doesn't need its own Python, and one you have isn't changed. |
 | [ReachVariantTool v2.3.4-hotreload.2](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.2) | `build\rvt` | Everything with gametypes. The official ReachVariantTool doesn't have the command line this uses. |
 | Reach Workshop extension | VS Code | Using it in VS Code |
 | [Halo Map Studio 1.8.0](https://github.com/Sopitive/HaloMapStudio/releases/tag/v1.8.0) | `Halo Map Studio` | Adding objects to maps, object names, map pictures |
 | [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | `rvt-ai-docs` | AI looking up script functions without the internet |
 
-To do it yourself: extract Python's [embeddable package](https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip), ReachVariantTool's zip and Halo Map Studio's zip so that `build\python\python.exe`, `build\rvt\ReachVariantTool.exe` and `Halo Map Studio\hms-app.exe` exist. For the extension,
+Reach Workshop itself is one program, `build\reach-workshop.exe`. It's in ReachWorkshop.zip, and `setup.cmd` downloads it if it isn't there. It needs
+nothing else on your PC.
+
+To do it yourself: extract ReachVariantTool's zip and Halo Map Studio's zip so that `build\rvt\ReachVariantTool.exe` and `Halo Map Studio\hms-app.exe` exist. For the extension,
 download the `.vsix` from the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases), then in VS Code open Extensions → **…** → **Install from VSIX…**.
 
 ## VS Code
@@ -37,7 +39,7 @@ If you installed VS Code after running setup, run setup again to get the extensi
 **Claude Code, in every folder:** say yes when setup asks, or run this once with your own path.
 
 ```powershell
-claude mcp add --scope user rvt -- "C:\Reach Workshop\build\python\python.exe" "C:\Reach Workshop\mcp\rvt_mcp_server.py"
+claude mcp add --scope user rvt -- "C:\Reach Workshop\build\reach-workshop.exe"
 ```
 
 **VS Code's own chat:** it gets the tools from the extension.
@@ -48,12 +50,15 @@ claude mcp add --scope user rvt -- "C:\Reach Workshop\build\python\python.exe" "
 {
   "mcpServers": {
     "rvt": {
-      "command": "C:\\Reach Workshop\\build\\python\\python.exe",
-      "args": ["C:\\Reach Workshop\\mcp\\rvt_mcp_server.py"]
+      "command": "C:\\Reach Workshop\\build\\reach-workshop.exe",
+      "args": []
     }
   }
 }
 ```
+
+Before 0.5.0 this was Python with `rvt_mcp_server.py`. An app that's still set up that way goes on working as long as that Python is there. Setup
+switches the apps it knows; in others, change it to the above.
 
 Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it may need permission to read it.
 
@@ -62,7 +67,7 @@ Outside this folder, the AI is told where [AGENTS.md](../AGENTS.md) is, but it m
 | What you see | What to do |
 |---|---|
 | Windows warns about `setup.cmd`. | That's because it was downloaded. Read it first if you like (it's short), then choose **More info** → **Run anyway**. |
-| "Reach Workshop needs Python", or VS Code can't find it | Run `setup.cmd` and press Enter: it downloads its own. If python.org is blocked for you, install [Python](https://www.python.org/downloads/) with **Add python.exe to PATH** ticked, and run setup again. |
+| "Reach Workshop's program is not here yet", or VS Code says it isn't in its folder | Run `setup.cmd` and press Enter: it downloads it. If that doesn't work, or your antivirus removed it, get [ReachWorkshop.zip](https://github.com/JoeCuddlefish/reach-workshop/releases), which has it in `build`. |
 | "The tools server stopped (exit code 9009)" | That's version 0.4.7 or older without Python on your PC's PATH. Run `setup.cmd` to update. |
 | MCC isn't found. | Set `MCC_INSTALL` (below) to the folder that has `haloreach` in it. |
 | Saved gametypes aren't found. | Save any gametype in Halo: Reach once. MCC makes the folder then. |

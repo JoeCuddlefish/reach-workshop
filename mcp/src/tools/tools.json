@@ -1,0 +1,514 @@
+[
+  {
+    "name": "rvt_new_gametype",
+    "description": "Create a new gametype by copying a base gametype (e.g. a stock one like slayer_054.bin), optionally setting its title and description. It goes in the workspace, or straight into MCC's built_in folder (shows up in-game after refreshing the menu) or saved folder (shows up after restarting MCC). Returns the new file's path.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "name": {"type": "string", "description": "File name for the new gametype. MCC lists files by name, so match the title."},
+        "title": {"type": "string", "description": "Optional title (max 127 characters; MCC menus show about 32)."},
+        "description": {"type": "string", "description": "Optional description (max 127 characters)."},
+        "location": {"type": "string", "enum": ["workspace", "built_in", "saved"], "default": "workspace"},
+        "folder": {"type": "string", "description": "Put it in this folder (full path) instead of a location."},
+        "overwrite": {"type": "boolean", "default": false}
+      },
+      "required": ["base", "name"]
+    }
+  },
+  {
+    "name": "rvt_create_project",
+    "description": "Make a project: one folder with a script, its settings and a *.reach.json file that links them to the gametype they build into. The VS Code extension then lists it under Projects, with Build and Hot Reload buttons. Use it for every gametype you make or take over, once its script compiles; it also links a script the user already has. Tell the user first what it links and where it goes, and get a yes. A gametype in MCC's built_in or saved folder is linked where it is. Any other (the workspace, a stock file) is copied into the project folder, and builds go over the copy. Existing settings files are kept. Says whether the script compiles into the gametype.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "script_file": {"type": "string", "description": "The script. Copied into `folder` if it's somewhere else. Default: the gametype's own script, decompiled."},
+        "folder": {"type": "string", "description": "Project folder, made if needed. Default: the folder the script is in."},
+        "name": {"type": "string", "description": "Project name, used for its files. Default: the script's file name, else the folder's."},
+        "settings_file": {
+          "type": "string",
+          "description": "Settings to apply on every build, as JSON; copied into the project. Default: all of the gametype's settings."
+        },
+        "inline_ifs": {"type": "boolean", "description": "The compiler option this project builds with, if the script needs one."},
+        "add_to_vscode": {"type": "boolean", "default": false, "description": "Add the folder to the VS Code window used last. Only if the user said yes."},
+        "overwrite": {"type": "boolean", "default": false, "description": "Replace files already in the folder (backed up first)."}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_fit_script",
+    "description": "Give a gametype the scripted options, player traits, stats, HUD widgets and Forge labels a script uses, so the script compiles into it (in RVT these live in the gametype; the code only refers to them by number or, for labels, by name). Tries in order: the gametype as it is (with clear=true, its own scripted content removed first: use that for a fresh start from a stock gametype); a copy of the scripted content of each `donors` gametype in turn (exact names and values: give the gametype the script was written for); blank numbered placeholders. Every try is a compile check. Saves the gametype with the script compiled in (the old script has to go in the same step, since RVT won't remove options it still uses). With check_only, saves nothing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "script_file": {"type": "string"},
+        "donors": {"type": "array", "items": {"type": "string"}, "description": "Gametypes to copy scripted content from, best first."},
+        "clear": {"type": "boolean", "default": false},
+        "check_only": {"type": "boolean", "default": false},
+        "output": {"type": "string", "description": "Where to save; defaults to overwriting the gametype (backed up)."},
+        "inline_ifs": {"type": "boolean", "description": "Compile with inline ifs (default off: fewer actions)."}
+      },
+      "required": ["variant", "script_file"]
+    }
+  },
+  {
+    "name": "rvt_get_settings",
+    "description": "Read a gametype's settings as JSON: metadata, general/respawn/social/map/team/loadout options, player traits, Title Update settings, option visibility, scripted options/traits/stats/widgets, Forge labels, strings, map permissions, rating params, and raw headers ('advanced'). Use `sections` to fetch only what you need (dotted paths, e.g. [\"general\", \"script.options\"]); by default everything except 'advanced' is returned. Use `save_to` to write the JSON to a file instead of returning it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "sections": {"type": "array", "items": {"type": "string"}, "description": "Dotted paths to include, or [\"*\"] for everything."},
+        "save_to": {"type": "string", "description": "Optional path to write the (selected) settings to, as JSON."}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_set_settings",
+    "description": "Change a gametype's settings. `settings` is a patch in rvt_get_settings format: only the keys present change (e.g. {\"general\": {\"score_to_win\": 50}}). Lists (teams, loadouts, script options, strings...) are updated index by index. Invalid keys or values are rejected with their JSON path, and nothing is saved. Saves over the input (after a backup) unless `output` is given.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "settings": {"type": "object", "description": "Settings to apply, in rvt_get_settings format. Only the keys present are changed."},
+        "settings_file": {"type": "string", "description": "Alternatively, a JSON file of settings."},
+        "output": {"type": "string", "description": "Where to save; defaults to overwriting the input."}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_copy_settings",
+    "description": "Copy settings from one gametype to another without passing them through the conversation. `sections` picks what to copy (dotted paths; default: everything, including raw headers, which reproduces the source exactly apart from its script). Combine with rvt_compile to also bring the script.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "target": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "sections": {"type": "array", "items": {"type": "string"}},
+        "output": {"type": "string", "description": "Where to save; defaults to overwriting the target."}
+      },
+      "required": ["source", "target"]
+    }
+  },
+  {
+    "name": "rvt_make_forge_copy",
+    "description": "Save a Forge copy of a Multiplayer gametype, to test its script in Forge: the same script and settings, as a Forge gametype (with MCC's default Forge Settings, as in Basic Editing). To hot reload in Forge, send the Forge copy. It's a one-time copy: nothing links it to the gametype afterwards, so its script and settings can be changed for Forge. `title` (1 to 32 characters) defaults to the gametype's title + \" Editing\"; `output` defaults to a file named after the title next to the gametype. An existing file is only replaced with `overwrite` (after a backup).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "title": {"type": "string"},
+        "output": {"type": "string"},
+        "overwrite": {"type": "boolean", "default": false}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_settings_schema",
+    "description": "Describe the settings JSON: every key's type, range, allowed names, and import rules. Pass `section` (dotted path, e.g. \"map_and_game.base_player_traits\") to get one part.",
+    "inputSchema": {"type": "object", "properties": {"section": {"type": "string"}}}
+  },
+  {
+    "name": "rvt_compile",
+    "description": "Compile Megalo script into a gametype. Optionally apply `settings` first (applied before compiling, so the script can use new options/traits/strings). Returns compiler errors/warnings with line and column, and the file space used. Nothing is saved if anything fails. With hot_reload=true, the result is also sent to MCC's hot reload folder.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "script_file": {"type": "string", "description": "Path to the script (.rvt, .lua, .megalo, .txt...)."},
+        "script": {"type": "string", "description": "Alternatively, the Megalo source text."},
+        "settings": {"type": "object", "description": "Settings to apply, in rvt_get_settings format. Only the keys present are changed."},
+        "settings_file": {"type": "string", "description": "Alternatively, a JSON file of settings to apply first."},
+        "output": {"type": "string", "description": "Where to save; defaults to overwriting the input."},
+        "check_only": {"type": "boolean", "default": false, "description": "Compile but don't save."},
+        "hot_reload": {"type": "boolean", "default": false},
+        "inline_ifs": {
+          "type": "boolean",
+          "description": "The compiler's 'inline if-blocks' option, which changes the compiled output. Default: the setting saved in ReachVariantTool's Options window. The result says which was used."
+        }
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_decompile",
+    "description": "Decompile a gametype's script to Megalo source. Returns the source, or writes it to `output_file` and returns the path (better for large scripts).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "output_file": {"type": "string"}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_variant_info",
+    "description": "Summary of a gametype: title, description, authors, type, file space used, and counts of triggers, conditions, actions, strings, options, traits, stats, widgets and Forge labels against their limits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        }
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_hot_reload",
+    "description": "Send a gametype to MCC's hot reload folder (as Universal Gametype Editor does). Offline use only: refuses while Easy Anti-Cheat is running. The player then reloads it from the in-game pause menu.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "keep_named_copy": {"type": "boolean", "default": false, "description": "Also keep <name>.mglo in the folder, like UGE's option."}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_install_gametype",
+    "description": "Copy a gametype into MCC's saved gametypes folder (LocalLow/MCC/LocalFiles/<id>/HaloReach/GameType), so it shows up in the game. Backs up any file it replaces.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "file_name": {"type": "string", "description": "Name in the GameType folder; defaults to the current name."},
+        "overwrite": {"type": "boolean", "default": false}
+      },
+      "required": ["variant"]
+    }
+  },
+  {
+    "name": "rvt_compare",
+    "description": "Compare two gametypes: whether they're byte-identical, which file regions differ, which settings differ (JSON paths), and whether their scripts differ.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        },
+        "b": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        }
+      },
+      "required": ["a", "b"]
+    }
+  },
+  {
+    "name": "mcc_list_files",
+    "description": "List map (.mvar) or gametype (.bin/.dat) files with their titles and descriptions. `location`: built_in (MCC install), saved (your LocalFiles), recents (MCC's temporary copies of content from other players' games; 'downloaded' also works), workspace, or a folder path. Each file has a `modified` time; maps also have `base_map_id` (the map they're built on: 3006 Forge World, 1000 Sword Base…).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "enum": ["gametypes", "maps"]},
+        "location": {"type": "string", "description": "built_in | saved | recents | workspace | <folder path>"},
+        "filter": {"type": "string", "description": "Optional case-insensitive text to match in file name or title."}
+      },
+      "required": ["kind", "location"]
+    }
+  },
+  {
+    "name": "mcc_read_strings",
+    "description": "Read a map or gametype file's title and description (as the String Editor shows them).",
+    "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+  },
+  {
+    "name": "mcc_set_strings",
+    "description": "Retitle and/or redescribe a map (.mvar) or gametype (.bin/.dat) file, like the String Editor's Save Changes: title 1-32 characters, description 1-127. Protected built-in files are refused. The file is backed up first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"path": {"type": "string"}, "title": {"type": "string"}, "description": {"type": "string"}},
+      "required": ["path"]
+    }
+  },
+  {
+    "name": "mcc_repair_file",
+    "description": "Repair a map or gametype damaged by an older String Editor save: text saved with a different length shifted the rest of the file, so its end-of-file marker is out of place (mcc_list_files reports this under 'damage'). Such files can fail to show up in MCC's saved content. The file is backed up first; dry_run shows what would change.",
+    "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "dry_run": {"type": "boolean", "default": false}}, "required": ["path"]}
+  },
+  {
+    "name": "mcc_rename_file",
+    "description": "Rename a map or gametype file (not its title). Protected built-in files are refused; existing files are only replaced with overwrite=true. The rename is recorded so mcc_restore_backup can undo it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string"},
+        "new_name": {"type": "string", "description": "New file name, including extension."},
+        "overwrite": {"type": "boolean", "default": false}
+      },
+      "required": ["path", "new_name"]
+    }
+  },
+  {
+    "name": "mcc_read_playlist",
+    "description": "MCC's Custom Games Browser playlist (PlaylistVariants.json in Local Files), as MCC has it now: each entry's name and gametype, with its maps and how many times each is listed (more often = picked more often). Files are matched by ID; an entry whose gametype or map was renamed or deleted is marked missing. `waiting` is a changed playlist that goes in once MCC is closed.",
+    "inputSchema": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "mcc_fix_playlist",
+    "description": "Point MCC's playlist at the new names of gametypes and maps it lost because they were renamed (by Alphabetize or a rename; found in the backups' rename records). Backs up the playlist first.",
+    "inputSchema": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "mcc_set_playlist",
+    "description": "Replace MCC's Custom Games Browser playlist. `entries`: [{name, gametype: path, maps: [path or {path, count}]}], in order; gametypes and maps must be in Built-in or Saved (My Files). `name` is what MCC shows, 15 characters at most; without one it's the start of the gametype's title. A map with count 2 is picked twice as often. Backs up the old playlist first (mcc_restore_backup undoes). MCC saves its own copy over the file while it's open, so then the change waits (`waiting` in the result) and goes in by itself once MCC is closed: tell the user to close MCC completely, wait about 5 seconds, and open it again. Pass only `cancel_waiting` to drop a waiting one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "maxLength": 15},
+              "gametype": {"type": "string"},
+              "maps": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {"type": "string"},
+                    {
+                      "type": "object",
+                      "properties": {"path": {"type": "string"}, "count": {"type": "integer", "minimum": 1, "maximum": 99}},
+                      "required": ["path"]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": ["gametype", "maps"]
+          }
+        },
+        "cancel_waiting": {"type": "boolean", "default": false}
+      }
+    }
+  },
+  {
+    "name": "mcc_alphabetize",
+    "description": "Rename map and gametype files so each file name is its in-game title (MCC lists files by file name). Covers the given locations (default saved and built_in) for the given kinds (default both). Stock built-in files are never renamed. Repeat-safe: a second run changes nothing. When files share a title, the one already named after it (or else the oldest) keeps the plain name and the others get their last-saved date, e.g. 'Title 2026-12-19 1154.bin'. official_first puts 'zz ' in front of the file names of the user's own files in Built-in, so MCC lists its own maps and gametypes before them (it always lists Built-in before Saved); titles stay the same, and a run without it takes the 'zz ' away again. dry_run (default true) only returns the plan; a real run makes one backup that mcc_restore_backup undoes. Each rename lists from_path/to_path, to update anything that points at a file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "locations": {"type": "array", "items": {"type": "string", "enum": ["saved", "built_in", "workspace"]}, "default": ["saved", "built_in"]},
+        "kinds": {"type": "array", "items": {"type": "string", "enum": ["gametypes", "maps"]}, "default": ["gametypes", "maps"]},
+        "folders": {"type": "array", "items": {"type": "string"}, "description": "Extra folder paths to include."},
+        "official_first": {"type": "boolean", "default": false},
+        "dry_run": {"type": "boolean", "default": true}
+      }
+    }
+  },
+  {
+    "name": "mcc_alphabetize_folder",
+    "description": "Alphabetize one folder (the String Editor's 'Alphabetize Folder', with an optional prefix): same rules as mcc_alphabetize. dry_run (default true) only shows the plan; renames can be undone with mcc_restore_backup.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {"type": "string", "description": "Folder path, or saved/built_in/recents/workspace with kind."},
+        "kind": {"type": "string", "enum": ["gametypes", "maps"], "description": "Needed when folder is a location name."},
+        "prefix": {"type": "string", "default": ""},
+        "dry_run": {"type": "boolean", "default": true}
+      },
+      "required": ["folder"]
+    }
+  },
+  {
+    "name": "map_new",
+    "description": "Create a map (.mvar) to edit: an empty one on a base map (base = e.g. \"Forge World\"), or a copy of an existing map (base = its file). Put it straight in built_in to see it in-game after refreshing the menu. An empty map has no spawn points and no initial camera: add them with map_edit. Every map you build gets one spawning_camera (what players see before they spawn): a few units above the ground, physics fixed, yaw and pitch toward the best view.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "base": {"type": "string", "description": "A base map's name, or a map file (path, or file name of a built-in/saved map)."},
+        "name": {"type": "string", "description": "File name. MCC lists files by name, so match the title."},
+        "title": {"type": "string", "description": "1-32 characters. Default: the name."},
+        "description": {"type": "string", "description": "1-127 characters."},
+        "clear": {"type": "boolean", "default": false, "description": "When copying a map: leave its objects out."},
+        "location": {"type": "string", "enum": ["workspace", "built_in", "saved"], "default": "workspace"},
+        "overwrite": {"type": "boolean", "default": false}
+      },
+      "required": ["base", "name"]
+    }
+  },
+  {
+    "name": "map_info",
+    "description": "What's on a map: title, base map, labels and items with how many objects use each, and the space objects can be in. Give `where` to also list matching objects in full (position, rotation, label, sequence, team, physics, shape…).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "description": "Map .mvar: absolute path, path relative to the workspace, or the file name of a built-in/saved map."},
+        "where": {
+          "type": "object",
+          "description": "List these objects: slots (list), label, item (part of its name), team, sequence (all given must match), or all: true."
+        },
+        "limit": {"type": "integer", "default": 60, "description": "Most objects to list."}
+      },
+      "required": ["map"]
+    }
+  },
+  {
+    "name": "map_items",
+    "description": "Names of the objects that can be placed on a base map, for map_edit's `item`. Use `filter` (part of a name): there are hundreds. Needs Halo Map Studio.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "description": "A base map's name (\"Forge World\"), or a map file."},
+        "filter": {"type": "string", "description": "For example block, ramp, spawning, teleporter, obj_, rifle."}
+      },
+      "required": ["map"]
+    }
+  },
+  {
+    "name": "map_edit",
+    "description": "Add, change and remove objects on a map, in one step that either all works or changes nothing. Saves the labels, zones, physics and everything else into the file, reads it back, and returns the objects as saved. Works on files: load the map in MCC to see it. Find out what the gametype needs first (labels, sequences, teams, zones): ask the user or read its script.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "description": "Map .mvar: absolute path, path relative to the workspace, or the file name of a built-in/saved map."},
+        "add": {
+          "type": "array",
+          "items": {"type": "object"},
+          "description": "New objects: item (name from map_items), x, y, and any of: x, y, z (world units; leave z out to put it on the ground, or on whatever is first below `drop_from`, default the top of the map); yaw, pitch, roll (degrees; yaw 0 faces +x, 90 faces +y); label; sequence (-100 to 100); team (red, blue, green, orange, purple, gold, brown, pink, neutral, none); color; physics (normal, fixed, phased); symmetry (both, symmetric, asymmetric, never); at_start (bool); respawn (seconds); shape ({type: sphere, radius} | {type: cylinder, radius, top, bottom} | {type: box, width, length, top, bottom}; top and bottom are distances above and below the object); spare_clips (weapons); channel and users (teleporters)."
+        },
+        "change": {
+          "type": "array",
+          "items": {"type": "object"},
+          "description": "{where, set, move}: where = slots (list), label, item (part of its name), team, sequence (all given must match), or all: true; set = the fields above (drop_from puts it on the ground); move = {x, y, z} to shift by."
+        },
+        "remove": {
+          "type": "array",
+          "items": {"type": "object"},
+          "description": "Objects to take off, each: slots (list), label, item (part of its name), team, sequence (all given must match), or all: true. Runs first."
+        },
+        "changes_file": {
+          "type": "string",
+          "description": "Instead of the three above, a JSON file with add, change and remove. Best for many objects: write it with a script."
+        },
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "output": {"type": "string", "description": "Save as this path instead of over the map (which is backed up first)."},
+        "overwrite": {"type": "boolean", "default": false, "description": "Let output replace a file."},
+        "check_only": {"type": "boolean", "default": false, "description": "Try it and report, but save nothing."}
+      },
+      "required": ["map"]
+    }
+  },
+  {
+    "name": "map_check",
+    "description": "Compare a map with a gametype: which of the gametype's Forge labels the map has objects for, which it lacks, any minimum the gametype sets, and whether there are spawn points. It can't tell what a label does; that's in the script. Also says which spawn points and labeled objects are outside the base map's barrier (soft ceiling) or safe zone, above it (players fall back in) or beside it, and which spawn points are in its kill volumes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "description": "Map .mvar: absolute path, path relative to the workspace, or the file name of a built-in/saved map."},
+        "gametype": {
+          "type": "string",
+          "description": "Gametype .bin: absolute path, path relative to the workspace, or the file name of a built-in/saved gametype."
+        }
+      },
+      "required": ["map", "gametype"]
+    }
+  },
+  {
+    "name": "map_picture",
+    "description": "Save a picture (PNG) of a map, markers included, to look at before anyone plays it: is anything underwater, inside a wall or floating? Shows everything on it from above unless given a camera. Zones aren't drawn. Needs Halo Map Studio; takes about ten seconds.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "description": "Map .mvar: absolute path, path relative to the workspace, or the file name of a built-in/saved map."},
+        "output": {"type": "string", "description": "PNG path. Default: next to the workspace's maps, named after this one."},
+        "camera": {"type": "array", "items": {"type": "number"}, "description": "[x, y, z] to look from."},
+        "look_at": {"type": "array", "items": {"type": "number"}, "description": "[x, y, z] to look at."},
+        "size": {"type": "array", "items": {"type": "integer"}, "default": [1280, 720]}
+      },
+      "required": ["map"]
+    }
+  },
+  {
+    "name": "map_open",
+    "description": "Open a map in Halo Map Studio, for the user to edit by hand in 3D. Backs it up first, because Halo Map Studio saves over the file itself. Only when the user wants its window; to change a map yourself, use map_edit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "description": "Map .mvar: absolute path, path relative to the workspace, or the file name of a built-in/saved map."}
+      },
+      "required": ["map"]
+    }
+  },
+  {
+    "name": "rvt_bungie_scripts",
+    "description": "Read Bungie's own commented scripts for Halo: Reach's built-in modes (King of the Hill, CTF, Invasion, Oddball…), from the Editing Kit on this PC. Use it to see how a built-in mode does something. For anything the game doesn't do itself, the community snippets and gametypes in rvt-ai-docs go much further: look there first. These are in another language, which rvt_compile doesn't accept: translate with guides/bungie-scripts.md in rvt-ai-docs. They're Microsoft's: don't copy them into anything shared. No arguments lists the files.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "search": {"type": "string", "description": "Words a line must all have, for example 'hud_widget_set_text' or 'trigger hill'."},
+        "file": {"type": "string", "description": "Read this file, or search only in it. For example koth or simple/koth/1."},
+        "offset": {"type": "integer", "default": 1, "description": "First line to read."},
+        "limit": {"type": "integer", "default": 250}
+      }
+    }
+  },
+  {
+    "name": "mcc_author",
+    "description": "The user's own Xbox ID (XUID) and gamertag, ready to use as a gametype's or map's created_by and modified_by. MCC shows a file's author by its XUID: a file made by a tool has none, so MCC says \"343 Industries\". Put `metadata` in the project's settings file (or pass it to rvt_set_settings), then build. Only ever use the user's own XUID, never one from someone else's file.",
+    "inputSchema": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "mcc_list_backups",
+    "description": "List backups made by these tools (newest first). With `script` and `output` (a project's script and gametype), lists that project's earlier builds instead. A build's backup has the gametype with the script and settings that made it.",
+    "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "default": 20}, "script": {"type": "string"}, "output": {"type": "string"}}}
+  },
+  {
+    "name": "mcc_restore_backup",
+    "description": "Restore a backup: undo its renames and copy its files back to where they were. The current state is backed up first, so a restore can itself be undone. A build's backup puts back the gametype, its script and its settings together.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"backup_id": {"type": "string"}, "output": {"type": "string", "description": "For a build: where its gametype goes, if it was renamed since."}},
+      "required": ["backup_id"]
+    }
+  }
+]

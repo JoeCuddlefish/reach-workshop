@@ -77,6 +77,8 @@ const args = [
   "--skip-release-notes",
   "--disable-gpu",
 ];
+const built = path.join(TOOLS, "mcp", "target", "release", "reach-workshop.exe"); // the last build here, else what setup got
+if (!process.env.REACH_SERVER && fs.existsSync(built)) process.env.REACH_SERVER = built;
 // Backups go to the test folder, not the real Backups list.
 const env = Object.assign({}, process.env, { USERPROFILE: dirs.profile, REACH_TEST_CONFIG: configFile, RVT_MCP_BACKUP_DIR: path.join(root, "backups"), MCC_INSTALL: fakeInstall, REACH_TEST_MCC_OPEN: path.join(root, "mcc is open") });
 delete env.ELECTRON_RUN_AS_NODE;

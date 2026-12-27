@@ -4,7 +4,7 @@ For people who want to change Reach Workshop, or check what it does to their fil
 
 ```mermaid
 flowchart LR
-  VS[VS Code extension<br/>vscode/reach-workshop] --> S[MCP server<br/>mcp/rvt_mcp]
+  VS[VS Code extension<br/>vscode/reach-workshop] --> S[MCP server<br/>build/reach-workshop.exe]
   AI[AI app] --> S
   S -->|gametypes| RVT[ReachVariantTool<br/>no window]
   S -->|names, ground, pictures| HMS[Halo Map Studio<br/>no window]
@@ -13,21 +13,28 @@ flowchart LR
 
 The extension is a client of the same server an AI uses, so both get the same results, backups and refusals. Nothing touches the running game.
 
-| File in `mcp/rvt_mcp` | What it does |
+The server is one program, written in Rust, with nothing to install next to it. Setup, the command line and packaging the extension are in it too.
+
+| File in `mcp/src` | What it does |
 |---|---|
-| `tools.py` | Every tool: its name, description, arguments and checks |
-| `protocol.py`, `__main__.py` | The MCP server itself, and the command line |
-| `config.py` | Where MCC, ReachVariantTool and the other folders are |
-| `rvt.py` | Runs ReachVariantTool and reads its report |
-| `bungie.py` | Searches Bungie's scripts in the user's Editing Kit |
-| `script_fit.py` | Works out what a script needs from its gametype |
-| `projects.py` | Writes project files, and adds folders to VS Code |
-| `hotreload.py` | Converts a gametype to the file that MCC hot reloads |
-| `mapfile.py` | Reads and writes map files, bit by bit |
-| `map_edit.py` | The map tools' rules: finding, changing and checking objects |
-| `mapstudio.py` | Runs Halo Map Studio for names, ground height and pictures |
-| `basemap.py` | Reads a base map's barrier, kill volumes and safe zones from the game's `.map` file |
-| `mcc_strings.py`, `playlists.py`, `mccopen.py`, `backups.py` | Titles and repairs, playlists, backups |
+| `tools/tools.json` | Every tool's name, description and arguments, as an AI app gets them |
+| `tools/*.rs` | What each tool does, and its checks |
+| `protocol.rs`, `main.rs` | The MCP server itself, and the command line |
+| `setup.rs`, `package.rs` | What `setup.cmd` runs: checking, downloading, updating and switching apps; and making the extension's file |
+| `config.rs` | Where MCC, ReachVariantTool and the other folders are |
+| `rvt.rs` | Runs ReachVariantTool and reads its report |
+| `bungie.rs` | Searches Bungie's scripts in the user's Editing Kit |
+| `script_fit.rs` | Works out what a script needs from its gametype |
+| `projects.rs` | Writes project files, and adds folders to VS Code |
+| `hotreload.rs` | Converts a gametype to the file that MCC hot reloads |
+| `mapfile.rs`, `bits.rs` | Reads and writes map files, bit by bit |
+| `map_edit.rs` | The map tools' rules: finding, changing and checking objects |
+| `mapstudio.rs` | Runs Halo Map Studio for names, ground height and pictures |
+| `basemap.rs`, `geometry.rs` | Reads a base map's barrier, kill volumes and safe zones from the game's `.map` file |
+| `mcc_strings.rs`, `playlists.rs`, `mccopen.rs`, `backups.rs` | Titles and repairs, playlists, backups |
+
+It ran on Python before 0.5.0. What's left of that is small: `mcp/rvt_mcp_server.py` and `tools/setup.py` start the program for old settings and old
+versions, and `mcp/rvt_mcp` lets people's own Python scripts call the tools.
 
 ## Gametypes
 
@@ -60,8 +67,18 @@ stop showing such a file; `mcc_repair_file` puts the end back.
 
 ## Maps
 
-`mapfile.py` reads a `.mvar` completely and writes back whatever wasn't changed bit for bit. After every save it reads the file again and
+`mapfile.rs` reads a `.mvar` completely and writes back whatever wasn't changed bit for bit. After every save it reads the file again and
 compares. The format's details, and what the game cares about, are in [ai-notes.md](ai-notes.md#how-map-files-work).
+
+## Build the server yourself
+
+You need [Rust](https://rustup.rs) and Visual Studio 2022 with C++. In `mcp`:
+
+```powershell
+cargo build --release
+```
+
+Then `mcp\target\release\reach-workshop.exe setup` puts it in `build`, where VS Code and AI apps start it.
 
 ## Build ReachVariantTool yourself
 
@@ -77,22 +94,35 @@ tools\build-rvt.cmd
 
 ## Tests
 
-They work on copies in a temp folder, and need MCC, what setup downloads, and a normal Python 3.10 or newer. Set `REACH_PYTHON` to `build\python\python.exe` to run the server on setup's own. The last two take files of yours; each file's first lines say how to run it.
+They work on copies in a temp folder, and need MCC, what setup downloads, Python 3.12 or newer, and Node. They test the last `cargo build --release`, or
+else the program in `build`. To test another one, set `REACH_SERVER` to it. The last two take files of yours; each file's first lines say how to run it.
 
 | Run | What it checks |
 |---|---|
-| `python tools\tests\test_maps.py` | Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, each base map's barrier, kill volumes and safe zones can be read, and each map tool works |
-| `python tools\tests\test_setup.py` | `setup.cmd`: getting Python, updating, what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
+| `cargo test` in `mcp` | Each part by itself. Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, and each base map's barrier, kill volumes and safe zones can be read |
+| `python tools\tests\compare_with_python.py` | About 750 calls give the same answers and leave the same files, byte for byte, as 0.4.9, the last version in Python. For changes that aren't meant to change anything |
+| `python tools\tests\test_maps.py` | Each map tool |
+| `python tools\tests\test_setup.py` | `setup.cmd`: getting the program, updating (also from versions that ran on Python), what it replaces, keeps and backs up, and downloads that are damaged or incomplete |
+| `python tools\tests\test_own_scripts.py` | What people's own Python scripts can use |
 | `python tools\tests\test_bungie.py` | Searching Bungie's scripts, with a made-up Editing Kit |
 | `python tools\tests\test_playlists.py` | Playlist changes wait while MCC is open, and go in when it closes |
-| `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, and the command that adds a folder to VS Code |
+| `python tools\tests\test_projects.py` | Making and linking projects, what they refuse to replace, earlier builds, and authors |
 | `python tools\tests\test_hot_reload.py` | The hot reload file is complete, also when a gametype is nearly full |
 | `node vscode\reach-workshop\test\unit.js` | The extension's own parts, against the real server |
 | `node vscode\reach-workshop\test\run-integration.js` | The extension inside a separate, throwaway VS Code |
 | `tools\tests\roundtrip_json.py` | Settings survive export and import, for a folder of gametypes |
 | `tools\tests\mcp_reproduce_reference.py` | Rebuilds a gametype from stock Slayer and compares the bytes |
 
-To package the extension: `python vscode\reach-workshop\scripts\package.py`.
+To package the extension: `build\reach-workshop.exe package`.
 
-A release has two files: the `.vsix`, and `ReachWorkshop.zip`, which people download to set it up. Make the zip from the release's commit:
-`git archive --format=zip --prefix="Reach Workshop/" -o vscode/reach-workshop/dist/ReachWorkshop.zip HEAD`. Updates use GitHub's own source zip.
+## Make a release
+
+1. Put the new version in `mcp/Cargo.toml`, `mcp/rvt_mcp/__init__.py` and `vscode/reach-workshop/package.json` (twice).
+2. `python tools\release.py build` builds the program and puts its version, address and checksum in `setup.cmd`. Commit.
+3. `python tools\release.py pack` makes the release's three files from that commit, in `build\release`.
+
+All three are needed, on a tag named `v` + the version + `-beta.1`:
+
+- `ReachWorkshop.zip` is what people download, and what an update gets.
+- `reach-workshop.exe` is what `setup.cmd` gets when it isn't there: in a Git copy, and when a version before 0.5.0 updates, which gets GitHub's own zip.
+- The `.vsix` is for installing the extension by hand.

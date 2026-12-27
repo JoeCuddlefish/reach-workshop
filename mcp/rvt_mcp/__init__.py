@@ -1,8 +1,5 @@
-"""MCP server and command-line tools for headless Halo: Reach custom game editing.
+__version__ = "0.5.0"
+"""Reach Workshop's tools for Python scripts of your own: tools.py calls them, mapfile.py helps turn pieces on a map. Reach Workshop itself
+doesn't use Python; the tools are in mcp/src.
 
-Wraps ReachVariantTool's headless CLI (JSON settings import/export, Megalo compile and
-decompile), MCC hot reload (ported from Universal Gametype Editor), and the MCC Map &
-Gametype String Editor's file tools.
-"""
-
-__version__ = "0.4.9"
+The version has to be the first number in this file: copies from when it did run on Python look for it here when they update."""

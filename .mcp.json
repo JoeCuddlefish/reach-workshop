@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "rvt": {
-      "command": "build/python/python.exe",
-      "args": ["mcp/rvt_mcp_server.py"]
+      "command": "build/reach-workshop.exe",
+      "args": []
     }
   }
 }

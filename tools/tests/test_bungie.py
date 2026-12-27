@@ -2,14 +2,13 @@
 
   python tools/tests/test_bungie.py
 """
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "mcp"))
+from mcp_client import Client
+
 failures = []
 
 
@@ -29,11 +28,24 @@ for sub in ("simple/koth", "broken", "strings/english", "strings/french", "inclu
 for name in ("broken/old.txt", "strings/english/s.txt", "strings/french/s.txt", "includes/i.txt"):
     (scripts / name).write_text("navpoint_set_icon king\n", encoding="utf-8")
 
+clients = []
+
+
+def reader(**env):
+    c = Client(env)
+    c.initialize()
+    clients.append(c)
+
+    def read(**args):
+        err, v = c.call("rvt_bungie_scripts", **args)
+        if err:
+            raise RuntimeError(v["error"])
+        return v
+    return read
+
+
 try:
-    os.environ["REACH_EDITING_KIT"] = str(tmp)
-    from rvt_mcp import config, tools  # noqa: E402
-    from rvt_mcp.protocol import ToolError  # noqa: E402
-    read = tools.server.tools["rvt_bungie_scripts"]["handler"]
+    read = reader(REACH_EDITING_KIT=str(tmp))
 
     v = read()
     check(v["scripts"] == ["koth.txt", "many.txt"] and v["tutorials"] == ["simple/koth/1.txt"] and v["included_by_scripts"] == ["includes/i.txt"], f"lists the scripts: {v}")
@@ -50,19 +62,23 @@ try:
     try:
         read(file="kot")
         check(False, "a wrong name is refused")
-    except ToolError as e:
+    except RuntimeError as e:
         check("koth.txt" in str(e), f"a wrong name suggests others: {e}")
-    os.environ["REACH_EDITING_KIT"] = str(tmp / "nothing")
     try:
-        read()
+        reader(REACH_EDITING_KIT=str(tmp / "nothing"))()
         check(False, "no kit is an error")
-    except ToolError as e:
+    except RuntimeError as e:
         check("optional" in str(e), "without the kit, it says so")
-    del os.environ["REACH_EDITING_KIT"]
-    if config.editing_kit():
+    read = reader(REACH_EDITING_KIT="")
+    try:
         v = read(search="trigger object_death")
+    except RuntimeError:
+        print("  (the real kit isn't here)")
+    else:
         check(v["total"] > 0 and read(file="simple/slayer/1")["lines"] > 5, f"works on the real kit ({v['total']} matches)")
 finally:
+    for c in clients:
+        c.close()
     shutil.rmtree(tmp, ignore_errors=True)
 
 print(f"\n{len(failures)} failure(s)")

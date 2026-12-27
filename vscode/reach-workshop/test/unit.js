@@ -2,7 +2,6 @@
 // Usage: node test/unit.js [tools folder] [a gametype to test with; default: MCC's King of the Hill]
 "use strict";
 const assert = require("assert");
-const { execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -16,12 +15,16 @@ const { buildTree } = require("../lib/folderTree");
 const megalo = require("../lib/megaloLanguage");
 const updates = require("../lib/updates");
 const toolsFolder = require("../lib/toolsFolder");
-const python = require("../lib/python");
+const server = require("../lib/server");
 const { validate } = require("./miniValidator");
 
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, "..", "..", ".."));
 const MCC = process.env.MCC_INSTALL || "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Halo The Master Chief Collection";
 const REFERENCE = path.resolve(process.argv[3] || process.env.REACH_TEST_GAMETYPE || path.join(MCC, "haloreach", "game_variants", "koth_054.bin"));
+// REACH_SERVER, else the last build here, else what setup got.
+const BUILT = path.join(TOOLS, "mcp", "target", "release", "reach-workshop.exe");
+if (!process.env.REACH_SERVER && fs.existsSync(BUILT)) process.env.REACH_SERVER = BUILT;
+const SERVER = server.find(TOOLS);
 
 let failures = 0;
 async function test(name, fn) {
@@ -37,7 +40,7 @@ async function test(name, fn) {
 async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "reach-workshop-test-"));
   // Backups go to the test folder, not the real Backups list.
-  const client = new McpClient({ python: process.env.REACH_PYTHON || "python", server: path.join(TOOLS, "mcp", "rvt_mcp_server.py"), env: { RVT_MCP_BACKUP_DIR: path.join(tmp, "backups") } });
+  const client = new McpClient({ command: SERVER, env: { RVT_MCP_BACKUP_DIR: path.join(tmp, "backups") } });
   try {
     console.log("[server]");
     await test("starts and lists the tools", async () => {
@@ -422,7 +425,7 @@ async function main() {
       const make = (...at) => {
         const dir = path.join(tmp, "find", ...at);
         fs.mkdirSync(path.join(dir, "mcp"), { recursive: true });
-        fs.writeFileSync(path.join(dir, toolsFolder.SERVER_SCRIPT), "");
+        fs.writeFileSync(path.join(dir, toolsFolder.MARK), "");
         return dir;
       };
       const [set, open, ran] = [make("set"), make("open"), make("zip", "Reach Workshop")];
@@ -450,41 +453,31 @@ async function main() {
       assert.strictEqual(toolsFolder.picked(path.join(tmp, "find")), null, "more than one inside");
     });
 
-    await test("Python: the setting, then the one in the Reach Workshop folder, then the PC's", async () => {
-      const real = execFileSync("python", ["-c", "import sys; print(sys.base_prefix)"], { encoding: "utf8" }).trim();
-      const [tools, own, windows] = ["tools", "own", "windows"].map((d) => path.join(tmp, "python", d));
-      const ours = path.join(tools, python.OWN);
-      for (const dir of [path.dirname(path.dirname(ours)), windows]) fs.mkdirSync(dir, { recursive: true });
-      // Windows' own "python": it runs, but only fails.
-      fs.copyFileSync(path.join(process.env.SystemRoot, "System32", "curl.exe"), path.join(windows, "python.exe"));
-      const PATH = process.env.PATH;
-      const server = path.join(TOOLS, toolsFolder.SERVER_SCRIPT);
+    await test("the program with the tools: missing until setup has run", async () => {
+      const tools = path.join(tmp, "tools");
+      const ours = path.join(tools, server.OWN);
+      const { REACH_SERVER } = process.env;
+      delete process.env.REACH_SERVER;
       const log = [];
-      const late = new McpClient({ python: () => python.find("", tools), server, log: (l) => log.push(l) });
+      const late = new McpClient({ command: () => server.find(tools), log: (l) => log.push(l) });
       try {
-        assert.strictEqual(await python.find("", tools), "python");
-        process.env.PATH = windows;
-        const missing = (e) => e.code === python.MISSING && /setup\.cmd/.test(e.message);
-        await assert.rejects(python.find("", tools), missing);
+        const missing = (e) => e.code === server.MISSING && /setup\.cmd/.test(e.message);
+        assert.throws(() => server.find(tools), missing);
         await assert.rejects(late.call("mcc_author", {}), missing);
-        for (const link of [path.dirname(ours), own]) fs.symlinkSync(real, link, "junction");
+        fs.mkdirSync(path.dirname(ours), { recursive: true });
+        fs.copyFileSync(SERVER, ours);
         await late.start();
         assert.ok(late.tools.size && log.some((l) => l.includes(ours)), "it's there now: the next try works");
-        process.env.PATH = PATH;
-        assert.strictEqual(await python.find("", tools), ours, "before the PC's");
-        assert.strictEqual(await python.find(path.join(own, "python.exe"), tools), path.join(own, "python.exe"));
-        assert.strictEqual(await python.find(path.join(own, "gone.exe"), tools), ours, "a setting that's gone");
-        const stopped = new McpClient({ python: () => python.find("", tools), server });
+        const stopped = new McpClient({ command: () => server.find(tools) });
         const starting = assert.rejects(stopped.start(), /was stopped/);
         stopped.dispose();
         await starting;
         assert.strictEqual(stopped.proc, null, "nothing left running");
       } finally {
-        process.env.PATH = PATH;
+        if (REACH_SERVER) process.env.REACH_SERVER = REACH_SERVER;
         const gone = late.proc && new Promise((resolve) => late.proc.once("exit", resolve));
         late.dispose();
         await gone;
-        for (const link of [path.dirname(ours), own]) if (fs.existsSync(link)) fs.rmdirSync(link); // only the link
       }
     });
 

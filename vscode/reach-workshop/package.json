@@ -2,7 +2,7 @@
   "name": "reach-workshop",
   "displayName": "Reach Workshop",
   "description": "See, edit, compile and hot reload Halo: Reach gametypes and maps from one place, by hand or with an AI agent, using ReachVariantTool.",
-  "version": "0.4.9",
+  "version": "0.5.0",
   "publisher": "joecuddlefish",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -93,7 +93,7 @@
       "activitybar": [
         {
           "id": "reachWorkshop",
-          "title": "Reach Workshop 0.4.9",
+          "title": "Reach Workshop 0.5.0",
           "icon": "media/reach.svg"
         }
       ]
@@ -821,11 +821,6 @@
           "type": "string",
           "default": "",
           "markdownDescription": "The folder with Sopitive's [Halo Map Studio](https://github.com/Sopitive/HaloMapStudio) (`hms-app.exe`). A map's Overview uses it to name the objects. Leave empty to look for a `Halo Map Studio` folder in or next to the tools folder."
-        },
-        "reachWorkshop.python": {
-          "type": "string",
-          "default": "",
-          "description": "The full path of another Python (3.10 or newer) to run the tools server with. Leave empty to use the one in the Reach Workshop folder."
         },
         "reachWorkshop.checkOnSave": {
           "type": "boolean",

@@ -2,20 +2,16 @@
 
   python tools/tests/test_projects.py
 
-Everything is written to a temp folder. VS Code isn't started: a missing Code.exe is tested here, and the command itself
-with a stand-in for subprocess.Popen.
+Everything is written to a temp folder. VS Code isn't started: a missing Code.exe is tested here, and the command itself in
+mcp/src/projects.rs.
 """
 import json
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-from mcp_client import Client, REPO
-
-sys.path.insert(0, str(REPO / "mcp"))
-from rvt_mcp import config, mcc_strings, projects  # noqa: E402
+from mcp_client import Client, mcc as mcc_folder
 
 failures = []
 
@@ -26,7 +22,7 @@ def check(ok, what):
         failures.append(what)
 
 
-stock = config.builtin_folder("gametypes") / "koth_054.bin"
+stock = mcc_folder() / "game_variants" / "koth_054.bin"
 tmp = Path(tempfile.mkdtemp(prefix="reach-projects-"))
 mcc = tmp / "mcc"
 built_in = mcc / "haloreach" / "game_variants"
@@ -191,22 +187,10 @@ try:
     shutil.copyfile(stock, theirs)
     set_author(theirs, other, "Someone")
     client.call("rvt_compile", variant=str(theirs), script_file=str(script), output=str(theirs), inline_ifs=False)
-    after = mcc_strings.authors(theirs)
-    check((after["created_by"]["xuid"], after["modified_by"]["name"]) == (other, "Someone"), "someone else's gametype is left alone")
+    header = theirs.read_bytes()
+    check(int.from_bytes(header[0x78 + 8:0x78 + 16], "little") == other and header[0x9C + 16:0x9C + 32].rstrip(b"\0") == b"Someone", "someone else's gametype is left alone")
 finally:
     client.close()
-
-print("[adding a folder to VS Code]")
-calls = []
-real, projects.subprocess.Popen = projects.subprocess.Popen, lambda args, **kw: calls.append((args, kw))
-os.environ["REACH_VSCODE_EXE"] = sys.executable
-os.environ["ELECTRON_RUN_AS_NODE"] = "1"
-try:
-    r = projects.add_to_vscode(Path(r"C:\a & b\100%"))
-    check(r["added"] and calls[0][0] == [sys.executable, "--add", r"C:\a & b\100%"], "runs Code.exe --add with the folder as one argument")
-    check("ELECTRON_RUN_AS_NODE" not in calls[0][1]["env"], "starts as VS Code, not as Node")
-finally:
-    projects.subprocess.Popen = real
 
 shutil.rmtree(tmp, ignore_errors=True)
 print(f"\n{len(failures)} failed" if failures else "\nall passed")

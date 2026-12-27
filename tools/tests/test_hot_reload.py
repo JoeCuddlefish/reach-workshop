@@ -4,16 +4,22 @@
 
 MCC loads it if it's 20,480 bytes or less, and it doesn't need more bits than there are. Nothing is sent to MCC.
 """
+import json
+import os
 import random
+import shutil
 import string
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from queue import Queue
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mcp"))
-from rvt_mcp import config, hotreload, rvt  # noqa: E402
+from mcp_client import REPO, Client, mcc
 
+RVT = os.environ.get("RVT_EXE") or REPO / "build/rvt/ReachVariantTool.exe"
+WORKERS = 8
 failures = []
 
 
@@ -23,13 +29,26 @@ def check(ok, what, detail=""):
         failures.append(what)
 
 
+def rvt(variant, out, script=None):
+    """Saves a gametype as a .bin and, with ReachVariantTool's own code, as the .mglo that has exactly what it needs."""
+    file, exact, report = (out.with_suffix(s) for s in (".bin", ".mglo", ".report.json"))
+    done = subprocess.run([str(a) for a in (RVT, "--headless", variant, *(("--recompile", script) if script else ()), "--dst", file, "--dst", exact, "--report", report)], capture_output=True)
+    return done.returncode, file, exact, json.loads(report.read_text(encoding="utf-8"))
+
+
 def problem(variant, out, script=None):
     """(what's wrong with the hot reload file or None, how many bytes the gametype needs, percent of the space used)"""
-    file, exact = out.with_suffix(".bin"), out.with_suffix(".mglo")
-    ok, report, _ = rvt.apply(variant, [file, exact], script_path=script)
-    if not ok:
-        return rvt._summarize(report), 0, 0
-    ours, theirs = hotreload.bin_to_mglo(file.read_bytes()), exact.read_bytes()
+    code, file, exact, report = rvt(variant, out, script)
+    if code:
+        return str(report)[:500], 0, 0
+    client, sent = servers.get()
+    try:
+        err, v = client.call("rvt_hot_reload", variant=str(file))
+        if err:
+            return str(v), 0, 0
+        ours, theirs = sent.read_bytes(), exact.read_bytes()
+    finally:
+        servers.put((client, sent))
     wrong = ("too big" if len(ours) > 0x5000 else f"{len(theirs) - len(ours)} bytes short" if len(ours) < len(theirs)
              else "different" if ours[:len(theirs)] != theirs or any(ours[len(theirs):]) else None)
     return wrong, len(theirs), report["size"]["percent_used"]
@@ -51,9 +70,15 @@ def filler(chars):
     return "\nfor each player do\n" + "\n".join(lines) + "\nend\n"
 
 
-stock = config.builtin_folder("gametypes")
-with tempfile.TemporaryDirectory(prefix="reach-hot-reload-") as tmp, ThreadPoolExecutor(8) as pool:
-    tmp = Path(tmp)
+stock = mcc() / "game_variants"
+servers = Queue()
+tmp = Path(tempfile.mkdtemp(prefix="reach-hot-reload-"))
+for i in range(WORKERS):  # each with its own hot reload folder, not MCC's
+    home = tmp / f"profile {i}"
+    c = Client({"USERPROFILE": str(home), "RVT_MCP_BACKUP_DIR": str(home / "backups"), "RVT_MCP_WORKSPACE": str(home / "workspace"), "RVT_EXE": str(RVT)})
+    c.initialize()
+    servers.put((c, home / "AppData/LocalLow/MCC/Temporary/HaloReach/HotReload/.mglo"))
+with ThreadPoolExecutor(WORKERS) as pool:
     print("[MCC's own gametypes]")
     names = sorted(p for p in stock.glob("*_054.bin"))
     found = list(pool.map(lambda p: (p.name, *problem(p, tmp / p.stem)), names))
@@ -62,8 +87,9 @@ with tempfile.TemporaryDirectory(prefix="reach-hot-reload-") as tmp, ThreadPoolE
     # The last thing MCC reads is the magnum's fire delay. When that ended in zeros, they were cut off once a gametype needed more than
     # 19,222 bytes, and MCC didn't load it. (It reads every hot reload as a Multiplayer gametype, so not a Forge one's own settings.)
     slayer, magnum = stock / "slayer_054.bin", tmp / "magnum.bin"
-    rvt.apply(slayer, [magnum], settings={"title_update_1": {"magnum_fire_delay": 0}})
-    source = rvt.decompile(slayer)[0]
+    c, _ = servers.queue[0]
+    c.call("rvt_set_settings", variant=str(slayer), settings={"title_update_1": {"magnum_fire_delay": 0}}, output=str(magnum))
+    source = c.call("rvt_decompile", variant=str(slayer))[1]
     for base in (slayer, magnum):
         print(f"[{base.name}, nearly full]")
 
@@ -82,5 +108,8 @@ with tempfile.TemporaryDirectory(prefix="reach-hot-reload-") as tmp, ThreadPoolE
         check(min(need) < 19222 < 19700 < max(need), f"from {min(need)} to {max(need)} bytes, {max(p for *_, p in found)}% full", found)
         check(not any(w for w, *_ in found), "the hot reload file is complete every time", [(j[0], bool(j[1]), *f) for j, f in zip(jobs, found) if f[0]])
 
+while not servers.empty():
+    servers.get()[0].close()
+shutil.rmtree(tmp, ignore_errors=True)
 print(f"\n{len(failures)} failed" if failures else "\nall passed")
 sys.exit(1 if failures else 0)

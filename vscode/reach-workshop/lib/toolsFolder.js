@@ -4,12 +4,12 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const SERVER_SCRIPT = path.join("mcp", "rvt_mcp_server.py");
+const MARK = path.join("mcp", "rvt_mcp_server.py"); // every version has this file, also before setup has run
 const MISSING = "NO_TOOLS_FOLDER";
 
-const has = (dir) => !!dir && fs.existsSync(path.join(dir, SERVER_SCRIPT));
+const has = (dir) => !!dir && fs.existsSync(path.join(dir, MARK));
 
-/** Where setup writes down its own folder (config.FOLDER_NOTE in mcp/rvt_mcp/config.py). */
+/** Where setup writes down its own folder (folder_note() in mcp/src/config.rs). */
 function noteFile() {
   return path.join(process.env.USERPROFILE || os.homedir(), "AppData", "LocalLow", "Reach Workshop", "folder.txt");
 }
@@ -42,4 +42,4 @@ function missingError() {
   return e;
 }
 
-module.exports = { SERVER_SCRIPT, MISSING, noteFile, find, picked, missingError };
+module.exports = { MARK, MISSING, noteFile, find, picked, missingError };

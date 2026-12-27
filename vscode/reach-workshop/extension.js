@@ -1,6 +1,6 @@
 // Reach Workshop: see, edit, compile and hot reload Halo: Reach gametypes and maps in VS Code.
 //
-// Everything goes through the ReachVariantTool MCP server (mcp/rvt_mcp_server.py), the same one an
+// Everything goes through the ReachVariantTool MCP server (build/reach-workshop.exe), the same one an
 // AI agent uses, so a person and an agent always get the same results, backups and safety checks.
 "use strict";
 const vscode = require("vscode");
@@ -13,7 +13,7 @@ const sounds = require("./lib/sounds");
 const projects = require("./lib/project");
 const updates = require("./lib/updates");
 const toolsFolder = require("./lib/toolsFolder");
-const python = require("./lib/python");
+const server = require("./lib/server");
 const { ProjectsProvider, FilesProvider, BackupsProvider, LOCATIONS, FOLDERS, byTitle } = require("./lib/trees");
 const { OverviewPanel } = require("./lib/overview");
 const { SettingsPanel } = require("./lib/settingsForm");
@@ -53,15 +53,11 @@ class App {
     return toolsFolder.find(this.config().get("toolsFolder"), (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath));
   }
 
-  serverCommand() {
+  /** The program with the tools, in the Reach Workshop folder. */
+  server() {
     const tools = this.toolsFolder();
     if (!tools) throw toolsFolder.missingError();
-    return { server: path.join(tools, toolsFolder.SERVER_SCRIPT), tools };
-  }
-
-  /** The command that starts Python, for the server in serverCommand(). */
-  python() {
-    return python.find(this.config().get("python"), this.serverCommand().tools);
+    return server.find(tools);
   }
 
   /** Runs setup.cmd in a terminal: it installs and updates what Reach Workshop needs. */
@@ -70,14 +66,14 @@ class App {
   }
 
   client() {
-    const { server } = this.serverCommand();
+    const tools = this.toolsFolder();
+    if (!tools) throw toolsFolder.missingError();
     const studio = this.config().get("haloMapStudio");
-    const key = `${this.config().get("python")}\n${server}\n${studio}`;
+    const key = `${tools}\n${studio}`;
     if (!this._client || this._clientKey !== key) {
       if (this._client) this._client.dispose();
       this._client = new McpClient({
-        python: () => this.python(),
-        server,
+        command: () => server.find(tools),
         env: studio ? { REACH_HALO_MAP_STUDIO: studio } : {},
         log: (l) => this.log.info(l),
         clientVersion: this.context.extension.packageJSON.version,
@@ -165,7 +161,7 @@ function guard(app, fn) {
       return await fn(...args);
     } catch (e) {
       app.log.error(errorText(e));
-      const button = { [toolsFolder.MISSING]: "Choose Folder...", [python.MISSING]: "Run Setup" }[e && e.code] || "Show Log";
+      const button = { [toolsFolder.MISSING]: "Choose Folder...", [server.MISSING]: "Run Setup" }[e && e.code] || "Show Log";
       vscode.window.showErrorMessage(errorText(e), button).then((choice) => {
         if (choice === "Show Log") app.log.show();
         else if (choice === "Run Setup") app.runSetup("Set Up Reach Workshop");
@@ -1335,7 +1331,7 @@ function activate(context) {
       vscode.window.showInformationMessage("Open a folder first.");
       return;
     }
-    const { server } = app.serverCommand();
+    const exe = app.server();
     const file = path.join(wsf.uri.fsPath, ".mcp.json");
     let data = {};
     if (fs.existsSync(file)) {
@@ -1347,12 +1343,14 @@ function activate(context) {
       }
     }
     data.mcpServers = data.mcpServers || {};
-    const servers = Object.values(data.mcpServers);
-    if (servers.some((s) => Array.isArray(s.args) && s.args.some((a) => projects.samePath(a, server)))) {
+    const servers = Object.entries(data.mcpServers);
+    if (servers.some(([, s]) => typeof s.command === "string" && projects.samePath(s.command, exe))) {
       vscode.window.showInformationMessage(`${path.basename(file)} already gives AI agents the Reach tools.`);
       return;
     }
-    data.mcpServers.rvt = { command: await app.python(), args: [server.split(path.sep).join("/")] };
+    // One that starts the tools with Python, as before 0.5.0, is replaced.
+    const old = servers.find(([, s]) => Array.isArray(s.args) && s.args.some((a) => /[\\/]mcp[\\/]rvt_mcp_server\.py$/.test(a)));
+    data.mcpServers[old ? old[0] : "rvt"] = { command: exe.split(path.sep).join("/"), args: [] };
     fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n", "utf8");
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
     vscode.window.showInformationMessage(
@@ -1394,7 +1392,7 @@ function activate(context) {
       app.checkTimers.set(key, setTimeout(() => run().catch((e) => app.log.error(errorText(e))), 150));
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("reachWorkshop.toolsFolder") || e.affectsConfiguration("reachWorkshop.python")) app.refreshTrees();
+      if (e.affectsConfiguration("reachWorkshop.toolsFolder")) app.refreshTrees();
       else if (e.affectsConfiguration("reachWorkshop.excludeFolders")) {
         gametypesView.refresh();
         mapsView.refresh();
@@ -1436,8 +1434,7 @@ function activate(context) {
         onDidChangeMcpServerDefinitions: changed.event,
         provideMcpServerDefinitions: async () => {
           try {
-            const { server } = app.serverCommand();
-            return [new vscode.McpStdioServerDefinition("Reach Workshop (ReachVariantTool)", await app.python(), ["-u", server], { PYTHONUTF8: "1" }, context.extension.packageJSON.version)];
+            return [new vscode.McpStdioServerDefinition("Reach Workshop (ReachVariantTool)", app.server(), [], {}, context.extension.packageJSON.version)];
           } catch {
             return [];
           }

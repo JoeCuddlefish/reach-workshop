@@ -80,10 +80,14 @@ hms-app --dump-parts "<full path to the .map>" 0x…                 bounds min 
 and at a right angle to each other:
 
 ```python
-import sys; sys.path.insert(0, "mcp")
-from rvt_mcp import mapfile
+import sys; sys.path.insert(0, "mcp")               # or its full path
+from rvt_mcp import mapfile, tools
 yaw, pitch, roll = mapfile.angles(forward, up)      # for map_edit
+tools.call("map_edit", map="My Map", changes_file="changes.json")   # any tool, from the same script
 ```
+
+That's for a PC with Python. In another language: `yaw = atan2(fy, fx)`, `pitch = asin(fz)`, `left = unit(cross((0,0,1), forward))`, and
+`roll = atan2(dot(up, left), dot(up, cross(forward, left)))`.
 
 **Circles.** Pieces of length `L` around a circle of radius `R`: use `2 * pi * R / L` of them, rounded. For a standing ring with a level axis `A`, let
 `H = cross((0,0,1), A)`. At angle `t` the outward direction is `r = H*cos(t) + (0,0,1)*sin(t)`, and along the ring it's `s = -H*sin(t) + (0,0,1)*cos(t)`.
