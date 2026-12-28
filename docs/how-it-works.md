@@ -99,6 +99,7 @@ else the program in `build`. To test another one, set `REACH_SERVER` to it. The 
 
 | Run | What it checks |
 |---|---|
+| `cargo clippy --locked --all-targets` in `mcp` | Risky or sloppy Rust. It takes a few seconds and needs none of the above. Before every commit that changes Rust code |
 | `cargo test` in `mcp` | Each part by itself. Every map in your MCC folders saves back unchanged, Halo Map Studio's decoder agrees on every object, and each base map's barrier, kill volumes and safe zones can be read |
 | `python tools\tests\compare_with_python.py` | About 750 calls give the same answers and leave the same files, byte for byte, as 0.4.9, the last version in Python. For changes that aren't meant to change anything |
 | `python tools\tests\test_maps.py` | Each map tool |

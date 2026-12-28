@@ -153,4 +153,5 @@ Editing Kit) are in a different language, which these tools don't compile. For s
 | `tools/` | Setup, command line and tests |
 
 Changing the code? Read [docs/how-it-works.md](docs/how-it-works.md) first. Keep the tools generic (nothing built around one gametype), and never
-commit anyone's gametypes, maps or scripts. When you learn something the hard way, add it to [docs/ai-notes.md](docs/ai-notes.md).
+commit anyone's gametypes, maps or scripts. After changing Rust code, run `cargo clippy --locked --all-targets` in `mcp` before you commit, and fix what it
+says about the lines you changed; don't silence it. When you learn something the hard way, add it to [docs/ai-notes.md](docs/ai-notes.md).
