@@ -1,6 +1,6 @@
 [package]
 name = "reach-workshop"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 description = "Reach Workshop's tools: an MCP server for Halo: Reach gametypes and maps, and its setup"
 license-file = "../LICENSE.md"
@@ -24,4 +24,5 @@ features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Diagnostic
 [profile.release]
 lto = true
 codegen-units = 1
+overflow-checks = true
 strip = true

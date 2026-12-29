@@ -12,6 +12,7 @@ pub mod mapfile;
 pub mod mapstudio;
 pub mod mcc_strings;
 pub mod mccopen;
+pub mod old_settings;
 pub mod package;
 pub mod playlists;
 pub mod projects;

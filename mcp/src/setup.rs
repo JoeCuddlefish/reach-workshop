@@ -14,7 +14,7 @@
 //! switches those to this copy, and brings the old backups over. It never deletes the old folder. And versions before 0.5.0 ran on Python: setup
 //! switches apps from that too.
 use crate::config::{self, Kind, code_command, root, server_exe};
-use crate::util::{At, Done, Error, Result, TempDir, copy_file, entries, env, files_below, first_chars, found, hex, inside, key, last_chars, name, path, plain, random_hex, read_text, resolve, run, same,
+use crate::util::{At, Done, Error, Result, TempDir, copy_file, entries, env, files_below, first_chars, found, has_suffix, hex, inside, key, last_chars, name, path, plain, random_hex, read_text, resolve, run, same,
                   show, stem, which, write_text};
 use crate::{VERSION, backups, bail, jsonc, mapstudio, package, re, rvt};
 use serde_json::{Value, json};
@@ -31,8 +31,8 @@ struct Source {
     sha: Option<&'static str>,
 }
 const RVT: Source = Source {
-    url: "https://github.com/JoeCuddlefish/ReachVariantEditor/releases/download/v2.3.4-hotreload.2/ReachVariantTool-v2.3.4-hotreload.2.zip",
-    sha: Some("aee99eee3e031d8106eaedc0319c2163fbda91d4429d66f6227ee045b80e7ce6"),
+    url: "https://github.com/JoeCuddlefish/ReachVariantEditor/releases/download/v2.3.4-hotreload.3/ReachVariantTool-v2.3.4-hotreload.3.zip",
+    sha: Some("a7cf1292efaace373081b85b801fead7cb2f860be0e896c6485a0826792b7abf"),
 };
 const STUDIO: Source = Source {
     url: "https://github.com/Sopitive/HaloMapStudio/releases/download/v1.8.0/HaloMapStudio-1.8.0-windows-x64.zip",
@@ -128,7 +128,16 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     for f in files_below(from) {
         let target = to.join(inside(&f, from).unwrap_or_default());
         fs::create_dir_all(target.parent().unwrap_or(to)).at(&target)?;
-        copy_file(&f, &target)?;
+        if fs::read(&target).is_ok_and(|old| fs::read(&f).is_ok_and(|new| new == old)) {
+            continue; // it may be in use
+        }
+        if let Err(e) = copy_file(&f, &target) {
+            // A program that's running can't be replaced, only renamed.
+            if !target.is_file() || !has_suffix(&target, &[".exe"]) || fs::rename(&target, out_of_the_way(&target)).is_err() {
+                return Err(e);
+            }
+            copy_file(&f, &target)?;
+        }
     }
     Ok(())
 }
@@ -164,7 +173,7 @@ fn out_of_the_way(exe: &Path) -> PathBuf {
 }
 /// Deletes programs that were replaced while they ran, if they've stopped.
 pub fn delete_replaced() {
-    for f in entries(&root().join("build")).iter().filter(|f| re!(r"^reach-workshop\.old-[0-9a-f]+\.exe$").is_match(&name(f))) {
+    for f in [r"build", r"build\rvt"].iter().flat_map(|d| entries(&root().join(d))).filter(|f| re!(r"^(reach-workshop|ReachVariantTool)\.old-[0-9a-f]+\.exe$").is_match(&name(f))) {
         let _ = fs::remove_file(f);
     }
 }
@@ -295,7 +304,7 @@ struct Part {
     needed: bool,
 }
 
-fn rvt_problem() -> Problem {
+fn rvt_missing() -> Problem {
     if !config::rvt_exe().is_file() {
         return Some("Reach Workshop's own version isn't downloaded yet; one you installed yourself stays as it is".into());
     }
@@ -304,6 +313,11 @@ fn rvt_problem() -> Problem {
         Ok(d) => Some(format!("it's there but doesn't start (code {}). Install the Microsoft Visual C++ runtime: {RUNTIME}", d.code as u32)),
         Err(e) => Some(e.message),
     }
+}
+/// An older one still works, except for what was wrong in it. One of their own (RVT_EXE) is theirs to update.
+fn rvt_problem() -> Problem {
+    rvt_missing().or_else(|| (env("RVT_EXE").is_none() && rvt::format() < rvt::NEWEST_FORMAT)
+        .then(|| "there's a newer version, which has the right names for a scripted stat's sort order in settings files".into()))
 }
 fn extension_problem() -> Problem {
     let wanted = || -> Result<Value> { Ok(serde_json::from_str::<Value>(&read_text(&root().join(r"vscode\reach-workshop\package.json"))?)?["version"].take()) };
@@ -590,7 +604,7 @@ fn switch((_, file): &App) -> Result<()> {
         let text = String::from_utf8(fs::read(f).at(f)?).map_err(|_| "its settings aren't UTF-8 text")?;
         let new = switched(&text, outdated, root()).text;
         if new != text {
-            backups::backup_files("switch_copy", &[f.clone()])?;
+            backups::backup_files("switch_copy", std::slice::from_ref(f))?;
             fs::write(f, new).at(f)?;
         }
         return Ok(());
@@ -605,7 +619,7 @@ fn switch((_, file): &App) -> Result<()> {
     Ok(())
 }
 fn switch_all(apps: &[App]) -> bool {
-    apps.iter().map(|app| switch(app).inspect_err(|e| println!("  Couldn't switch {}: {e}", app.0)).is_ok()).fold(true, |a, b| a && b)
+    apps.iter().map(|app| switch(app).inspect_err(|e| println!("  Couldn't switch {}: {e}", app.0)).is_ok()).filter(|ok| !ok).count() == 0 // each one, even after one that failed
 }
 
 /// Copies an old copy's backups here, so they're still in the list. Returns how many.
@@ -737,7 +751,7 @@ pub fn main(o: &Options) -> i32 {
         doing("Newest script reference");
         println!("{}", get_docs().map_or_else(|e| format!("kept the copy you have: {e}"), |_| "done".into()));
     }
-    let ready = mcc.is_some() && !missing.iter().any(|p| p.needed);
+    let ready = mcc.is_some() && rvt_missing().is_none();
     if !o.check {
         delete_replaced();
         for (what, done) in [("put the program in its place", install_program()), ("tell VS Code where this folder is, so choose it there if it asks", note_folder())] {
@@ -752,10 +766,8 @@ pub fn main(o: &Options) -> i32 {
             if let Err(e) = remove_replaced() {
                 println!("  Some files of the version before this one are still in the mcp folder. They do no harm: {e}");
             }
-            if code_command().is_some() {
-                if let Err(e) = make_workspace() {
-                    println!("  Couldn't make {}, so open this folder in VS Code instead: {e}", name(&workspace_file()));
-                }
+            if code_command().is_some() && let Err(e) = make_workspace() {
+                println!("  Couldn't make {}, so open this folder in VS Code instead: {e}", name(&workspace_file()));
             }
         }
     }

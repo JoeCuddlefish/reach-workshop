@@ -26,6 +26,7 @@ The server is one program, written in Rust, with nothing to install next to it. 
 | `bungie.rs` | Searches Bungie's scripts in the user's Editing Kit |
 | `script_fit.rs` | Works out what a script needs from its gametype |
 | `projects.rs` | Writes project files, and adds folders to VS Code |
+| `old_settings.rs` | Updates settings files from before 0.5.1 when they're built |
 | `hotreload.rs` | Converts a gametype to the file that MCC hot reloads |
 | `mapfile.rs`, `bits.rs` | Reads and writes map files, bit by bit |
 | `map_edit.rs` | The map tools' rules: finding, changing and checking objects |
@@ -45,6 +46,10 @@ bug fix ([reported upstream](https://github.com/DavidJCobb/ReachVariantEditor/is
 
 The settings JSON holds everything that isn't script. Starting from stock Slayer, importing a large gametype's settings and compiling its
 script gives a file that is identical to the original, byte for byte (`tools/tests/mcp_reproduce_reference.py`).
+
+**Settings files have a version.** Up to 0.5.0 (`format_version` 1), the names of a stat's `sort_order` were one step off: "descending" was saved as
+Ignored. ReachVariantTool still reads those files the old way, so a gametype stays the same. A build then puts the right names in the file, backs it up
+first, and says so in `settings_note`. A file without a version is read with the right names.
 
 **The compiler option that changes output.** ReachVariantTool's Options window has an "inline if-blocks" setting, and it changes the compiled
 bytes. A large script can fit the 1024-action limit with it one way and not the other. The tools use the saved setting unless given `inline_ifs`,
@@ -91,6 +96,9 @@ git clone -b headless-json-cli https://github.com/JoeCuddlefish/ReachVariantEdit
 ```powershell
 tools\build-rvt.cmd
 ```
+
+Setup gets it from the release that `RVT` in `mcp/src/setup.rs` names, with its checksum. People who have an older one only get a new one if
+`rvt_problem` there can tell them apart. It does that by the `format_version` in `--describe-json`.
 
 ## Tests
 

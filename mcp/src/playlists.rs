@@ -222,12 +222,10 @@ pub fn read() -> Result<Value> {
         None => json!({"file": file.as_ref().map(show), "exists": false, "entries": []}),
     };
     out["waiting_file"] = show(waiting_file()).into();
-    if let (Some(w), Some(f)) = (Waiting::load(&waiting_file()), &file) {
-        if let Some(text) = w.after(f)? {
-            let mut waiting = resolved(f, &text)?;
-            waiting["note"] = WAITING_NOTE.into();
-            out["waiting"] = waiting;
-        }
+    if let (Some(w), Some(f)) = (Waiting::load(&waiting_file()), &file) && let Some(text) = w.after(f)? {
+        let mut waiting = resolved(f, &text)?;
+        waiting["note"] = WAITING_NOTE.into();
+        out["waiting"] = waiting;
     }
     Ok(out)
 }

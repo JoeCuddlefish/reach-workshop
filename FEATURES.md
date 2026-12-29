@@ -64,7 +64,7 @@ or renamed. MCC's own files are never changed.
 
 ## The ReachVariantTool build it uses
 
-[v2.3.4-hotreload.2](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.2), an unofficial build based on David J.
+[v2.3.4-hotreload.3](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.3), an unofficial build based on David J.
 Cobb's v2.3.4. It adds:
 
 - **Hot Reload in MCC** (F5) in the File menu, and **Compile + Hot Reload** in the script editor.

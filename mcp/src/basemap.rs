@@ -59,8 +59,8 @@ impl Tags {
         if &index[4..8] != b"343i" {
             bail!("its list of tags isn't where it should be");
         }
-        let groups: Vec<[u8; 4]> = t.read(u64_at(&index, 8), 16 * u32_at(&index, 0) as usize)?.chunks_exact(16).map(|g| [g[3], g[2], g[1], g[0]]).collect();
-        t.tags = t.read(u64_at(&index, 24), 8 * u32_at(&index, 16) as usize)?.chunks_exact(8)
+        let groups: Vec<[u8; 4]> = t.read(u64_at(&index, 8), 16 * u32_at(&index, 0) as usize)?.as_chunks::<16>().0.iter().map(|g| [g[3], g[2], g[1], g[0]]).collect();
+        t.tags = t.read(u64_at(&index, 24), 8 * u32_at(&index, 16) as usize)?.as_chunks::<8>().0.iter()
             .filter_map(|e| Some((*groups.get(u16_at(e, 0) as usize)?, address(Some(u32_at(e, 4)).filter(|&p| p != 0)?)))).collect();
         Ok(t)
     }
@@ -249,6 +249,7 @@ fn read_barrier(tags: &mut Tags) -> Result<Vec<Triangle>> {
             for entry in tags.block(&ceiling, 8, 68)? {
                 let v: [f64; 17] = floats(&entry, 0);
                 let corners = [point(&v[8..]), point(&v[11..]), point(&v[14..])];
+                #[allow(clippy::neg_cmp_op_on_partial_ord)] // what isn't a number isn't on the plane either
                 if corners.iter().any(|&c| !((dot(point(&v), c) - v[3]).abs() < 0.1)) { // its plane goes through its corners
                     bail!("its soft ceiling isn't stored the way it should be");
                 }
@@ -269,7 +270,7 @@ fn read_volumes(tags: &mut Tags, offset: usize, named_back: bool) -> Result<Vec<
         let volume = usize::try_from(u16_at(entry, 0) as i16).ok().and_then(|n| volumes.get(n)).filter(|v| u16_at(v, 120) as i16 == if named_back { i as i16 } else { -1 });
         let Some(volume) = volume else { bail!("its kill volumes or safe zones aren't stored the way they should be") };
         let prisms = if u16_at(volume, 12) == SECTOR { // five of Bungie's own have no prisms: nothing is ever in them
-            tags.block(volume, 80, 112)?.iter().map(|t| floats::<20>(t, 0).chunks_exact(4).map(|p| (point(p), p[3])).collect()).collect()
+            tags.block(volume, 80, 112)?.iter().map(|t| floats::<20>(t, 0).as_chunks::<4>().0.iter().map(|p| (point(p), p[3])).collect()).collect()
         } else {
             let v: [f64; 12] = floats(volume, 16);
             let (forward, up, corner) = (point(&v), point(&v[3..]), point(&v[6..]));

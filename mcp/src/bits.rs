@@ -60,7 +60,7 @@ impl Writer {
         debug_assert!(n == 32 || value < 1 << n, "{value} doesn't fit in {n} bits");
         let (mut left, value) = (n, value as u64);
         while left > 0 {
-            if self.size % 8 == 0 {
+            if self.size.is_multiple_of(8) {
                 self.data.push(0);
             }
             let room = 8 - self.size % 8;

@@ -46,6 +46,11 @@ def python_server():
     home.mkdir()
     data = subprocess.run(["git", "archive", LAST_PYTHON, "mcp"], cwd=REPO, capture_output=True, check=True).stdout
     subprocess.run(["tar", "-xf", "-", "-C", str(home)], input=data, check=True)
+    # Blank stats aren't sorted. ReachVariantTool called that "descending" by mistake until v2.3.4-hotreload.3.
+    fit = home / "mcp/rvt_mcp/script_fit.py"
+    text = fit.read_text(encoding="utf-8")
+    assert '"sort_order": "descending"' in text
+    fit.write_text(text.replace('"sort_order": "descending"', '"sort_order": 1'), encoding="utf-8")
     return [os.environ.get("REACH_PYTHON") or sys.executable, str(home / "mcp/rvt_mcp_server.py")]
 
 
@@ -357,7 +362,7 @@ def part_gametypes():
         both("rvt_get_settings", variant=name)
         both("rvt_decompile", variant=name)
     both("rvt_get_settings", variant="koth_054.bin", sections=["*"])
-    both("rvt_get_settings", variant="koth_054.bin", sections=["general", "script.options", "map_and_game.base_player_traits"], save_to="{root}/out/deep/koth.json")
+    both("rvt_get_settings", variant="koth_054.bin", sections=["general", "script.options", "map_and_game.base_player_traits", "format_version"], save_to="{root}/out/deep/koth.json")
     both("rvt_get_settings", variant="koth_054.bin", sections=["general.nope"])
     both("rvt_decompile", variant="koth_054.bin", output_file="{root}/out/koth.lua")
     both("rvt_new_gametype", base="slayer_054.bin", name="My Mode", title="My Mode \u2713", description="Made by a test")

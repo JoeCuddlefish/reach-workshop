@@ -131,15 +131,25 @@ impl Apply<'_> {
 
 thread_local!(static SCHEMA: OnceCell<Value> = const { OnceCell::new() });
 
+fn read_schema() -> Result<Value> {
+    let done = start(command().arg("--describe-json"), 60)?;
+    if done.code != 0 {
+        return Err(format!("Couldn't get the settings schema from ReachVariantTool: {}", last_chars(if done.err.is_empty() { &done.out } else { &done.err }, 400)).into());
+    }
+    Ok(serde_json::from_str(&done.out)?)
+}
 /// What every setting is, from ReachVariantTool itself.
 pub fn schema() -> Result<Value> {
     if let Some(known) = SCHEMA.with(|s| s.get().cloned()) {
         return Ok(known);
     }
-    let done = start(command().arg("--describe-json"), 60)?;
-    if done.code != 0 {
-        return Err(format!("Couldn't get the settings schema from ReachVariantTool: {}", last_chars(if done.err.is_empty() { &done.out } else { &done.err }, 400)).into());
-    }
-    let schema: Value = serde_json::from_str(&done.out)?;
+    let schema = read_schema()?;
     Ok(SCHEMA.with(|s| s.get_or_init(|| schema).clone()))
 }
+
+/// The settings files this version of ReachVariantTool writes (their format_version): 1 before v2.3.4-hotreload.3, which didn't say.
+/// Not remembered: setup may just have replaced it.
+pub fn format() -> i64 {
+    read_schema().ok().and_then(|s| s["format_version"].as_i64()).unwrap_or(1)
+}
+pub const NEWEST_FORMAT: i64 = 2;

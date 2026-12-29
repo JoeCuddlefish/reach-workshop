@@ -69,4 +69,24 @@ function plan(target, merged, segs, value) {
   return { path: segs, value };
 }
 
-module.exports = { merge, plan, getIn, has, isObj, clone };
+/** What each sort_order name in format 1 is really called: they were one step off before 0.5.1. */
+const RIGHT_NAMES = { ascending: "unused", "-1": "unused", ignored: "ascending", descending: "ignored", obsolete_2: "descending" };
+
+/**
+ * A settings file's text in the current format (2), so the form shows and writes the right names. The gametype it gives stays the same.
+ * mcp/src/old_settings.rs does this to the file when it's built.
+ */
+function upgrade(text) {
+  if (!text.trim()) return text;
+  const settings = jsonc.parse(text);
+  const stats = getIn(settings, ["script", "stats"]);
+  const orders = Array.isArray(stats) ? stats.map((s) => (isObj(s) ? String(s.sort_order).trim().toLowerCase() : "")) : [];
+  const version = isObj(settings) ? settings.format_version : 2;
+  if (version === undefined ? !orders.includes("obsolete_2") : !(version < 2)) return text;
+  orders.forEach((name, i) => {
+    if (has(RIGHT_NAMES, name)) text = jsonc.setValue(text, ["script", "stats", i, "sort_order"], RIGHT_NAMES[name]);
+  });
+  return jsonc.setValue(text, ["format_version"], 2);
+}
+
+module.exports = { merge, plan, getIn, has, isObj, clone, upgrade };

@@ -3008,8 +3008,8 @@
   },
   "format_version": {
    "type": "integer",
-   "description": "Currently 1.",
-   "markdownDescription": "Currently 1."
+   "description": "Currently 2. In files with 1, the names of a stat's sort_order were one step off (\"descending\" was saved as ignored), and they are still read that way. A file without a version is read with the current names.",
+   "markdownDescription": "Currently 2. In files with 1, the names of a stat's sort_order were one step off (\"descending\" was saved as ignored), and they are still read that way. A file without a version is read with the current names."
   },
   "general": {
    "type": [
@@ -20127,7 +20127,7 @@
            "ascending",
            "ignored",
            "descending",
-           "obsolete_2"
+           "unused"
           ]
          }
         ],
@@ -20145,12 +20145,12 @@
           "body": "descending"
          },
          {
-          "label": "obsolete_2",
-          "body": "obsolete_2"
+          "label": "unused",
+          "body": "unused"
          }
         ],
-        "description": "Range 0 to 3.",
-        "markdownDescription": "Range 0 to 3."
+        "description": "Named as on RVT's Scripted Stats page. Bungie's own scripts write -1 for ascending, 0 for ignored, and 1 for descending. Range 0 to 3.",
+        "markdownDescription": "Named as on RVT's Scripted Stats page. Bungie's own scripts write -1 for ascending, 0 for ignored, and 1 for descending. Range 0 to 3."
        }
       },
       "patternProperties": {

@@ -27,7 +27,8 @@ fn write_map(p: &Path, data: &[u8], operation: &str) -> Result<Option<String>> {
 /// A map on this base map to empty. Maps that came with the game can be in an older format that knows fewer items, so the one with the longest
 /// item list wins, then the one with the biggest budget, then the one with the least on it.
 fn blank_source(id: i32) -> Result<(PathBuf, MapFile)> {
-    let mut best: Option<((Reverse<usize>, Reverse<u32>, bool, usize), PathBuf, MapFile)> = None;
+    type Rank = (Reverse<usize>, Reverse<u32>, bool, usize);
+    let mut best: Option<(Rank, PathBuf, MapFile)> = None;
     for location in ["built_in", "saved", "recents"] {
         for p in folder(Kind::Maps, location)?.map(|d| entries(&d)).unwrap_or_default().into_iter().filter(|p| has_suffix(p, &[".mvar"])) {
             let Ok(data) = fs::read(&p) else { continue };
@@ -200,7 +201,7 @@ pub fn open(a: &Args) -> Result<Value> {
     if load(&p)?.slots.iter().all(Option::is_none) {
         bail!("Halo Map Studio doesn't open an empty map. Add something first (map_edit, or in Forge), such as a spawn point.");
     }
-    let backup = backups::backup_files("map_open", &[p.clone()])?;
+    let backup = backups::backup_files("map_open", std::slice::from_ref(&p))?;
     mapstudio::open_map(&p)?;
     Ok(json!({"opened": show(&p), "backup": backup, "note": "Loading takes up to a minute. Its File menu saves the map. Built-in maps show up in the game after leaving the menu and coming back."}))
 }

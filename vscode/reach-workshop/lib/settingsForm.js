@@ -24,7 +24,7 @@ function describe(app) {
   return describeCache;
 }
 
-const { merge, plan, isObj, clone } = require("./settingsData");
+const { merge, plan, isObj, clone, upgrade } = require("./settingsData");
 
 function errorText(e) {
   return e && e.message ? e.message : String(e);
@@ -125,7 +125,7 @@ class SettingsPanel {
 
   fromText(text) {
     try {
-      const v = text.trim() ? jsonc.parse(text) : {};
+      const v = text.trim() ? jsonc.parse(upgrade(text)) : {};
       if (!isObj(v)) throw new Error("The file must hold a JSON object.");
       this.target = v;
       this.parseError = null;
@@ -209,7 +209,7 @@ class SettingsPanel {
       title: "Export these settings for ReachVariantTool (its Import Settings from JSON)",
     });
     if (!dest) return;
-    const data = Object.assign({ format: "rvt-gametype-json" }, this.merged());
+    const data = Object.assign({ format: "rvt-gametype-json", format_version: 2 }, this.merged());
     fs.writeFileSync(dest.fsPath, JSON.stringify(data, null, 2) + "\n", "utf8");
     await this.post({ type: "saved", message: `Exported to ${dest.fsPath}.` });
   }
@@ -310,9 +310,9 @@ class SettingsPanel {
     if (!this.loaded) await this.load();
     if (this.mode === "file") {
       const doc = await vscode.workspace.openTextDocument(this.file);
-      const text = doc.getText();
-      this.fromText(text);
+      this.fromText(doc.getText());
       if (this.parseError) throw new Error(this.parseError);
+      const text = upgrade(doc.getText());
       const w = plan(this.target, this.merged(), segs, value);
       const next = jsonc.setValue(text, w.path, w.value);
       await this.replaceText(doc, next);

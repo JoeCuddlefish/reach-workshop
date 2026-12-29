@@ -65,7 +65,7 @@ pub fn base_maps() -> Rc<Vec<BaseMapFile>> {
             if fs::File::open(&info).and_then(|mut f| f.read_exact(&mut head)).is_err() || &head[48..52] != b"levl" {
                 continue;
             }
-            let units: Vec<u16> = head[68..].chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).take_while(|&u| u != 0).collect();
+            let units: Vec<u16> = head[68..].as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes([c[0], c[1]])).take_while(|&u| u != 0).collect();
             let map = BaseMapFile { id: i32::from_be_bytes(head[60..64].try_into().unwrap()), name: String::from_utf16_lossy(&units), path: folder.join(stem(&info) + ".map") };
             match out.iter_mut().find(|m| m.id == map.id) {
                 Some(m) => *m = map,

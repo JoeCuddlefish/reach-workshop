@@ -145,6 +145,46 @@ try:
     err, v = client.call("mcc_list_backups", script=str(lua))
     check(err, "script without output is refused")
 
+    print("[settings files from before 0.5.1, with a stat's sort_order one step off]")
+    home = tmp / "old settings"
+    home.mkdir()
+    ctf, lua, conf, out = home / "ctf.bin", home / "C.lua", home / "C.reach-settings.json", home / "C.bin"
+    shutil.copyfile(stock.with_name("ctf_054.bin"), ctf)
+    client.call("rvt_decompile", variant=str(ctf), output_file=str(lua))
+    client.call("rvt_get_settings", variant=str(ctf), sections=["script"], save_to=str(conf))
+    now = json.loads(conf.read_text(encoding="utf-8"))
+    orders = [s["sort_order"] for s in now["script"]["stats"]]
+    check(now["format_version"] == 2 and orders == ["descending", "ignored", "ignored"], f"captures are sorted, as in Bungie's script: {orders}")
+
+    def built(text, **more):
+        conf.write_bytes(text.encode("utf-8"))
+        out.unlink(missing_ok=True)
+        e, v = client.call("rvt_compile", variant=str(ctf), script_file=str(lua), settings_file=str(conf), output=str(out), inline_ifs=False, **more)
+        assert not e, v
+        return v.get("settings_note"), out.read_bytes() if out.exists() else None
+
+    text = "// \u00e9 mine\n" + json.dumps(now, indent=2, ensure_ascii=False)
+    note, right = built(text)
+    check(note is None and conf.read_text(encoding="utf-8") == text, "a new file: no note, and left alone")
+    before = dict(descending="obsolete_2", ignored="descending", ascending="ignored")
+    old = text.replace('"format_version": 2', '"format_version": 1')
+    for was, name in (("descending", "\1"), ("ignored", "\2"), ("\1", before["descending"]), ("\2", before["ignored"])):
+        old = old.replace(f'"sort_order": "{was}"', f'"sort_order": "{name}"')
+    count = len(client.call("mcc_list_backups", limit=500)[1]["backups"])
+    note, _ = built(old, check_only=True)
+    check(note is None and conf.read_text(encoding="utf-8") == old and len(client.call("mcc_list_backups", limit=500)[1]["backups"]) == count, "a check doesn't change an old file")
+    note, bytes_now = built(old)
+    check(bytes_now == right, "an old file gives the same gametype")
+    check(conf.read_text(encoding="utf-8") == text and '"obsolete_2" became "descending" (script.stats 0)' in note and '"descending" became "ignored" (script.stats 1, 2)' in note, f"and has the right names after a build: {note}")
+    saved = client.call("mcc_list_backups", limit=1)[1]["backups"][0]
+    check(Path(saved["files"][0]).name == conf.name, f"backed up first: {saved}")
+    check(built(conf.read_text(encoding="utf-8")) == (None, right), "the next build has nothing to say")
+    note, bytes_now = built('{\n  "script": {"stats": [{"sort_order": "ignored"}, {}, {}]}\n}\n')
+    check("as they're written" in note and bytes_now != right and json.loads(conf.read_text(encoding="utf-8"))["format_version"] == 2, "without a version: the names mean what they say, and it says so once")
+    err, v = client.call("rvt_set_settings", variant=str(out), settings={"script": {"stats": [{"sort_order": "descending"}, {}, {}]}})
+    _, v = client.call("rvt_get_settings", variant=str(out), sections=["script.stats"])
+    check(not err and v["script"]["stats"][0]["sort_order"] == "descending", "settings given directly: the names mean what they say")
+
     print("[the user as author, so MCC doesn't say 343 Industries]")
     err, v = client.call("mcc_author")
     check(err, "no Local Files folder: the Xbox ID isn't known")

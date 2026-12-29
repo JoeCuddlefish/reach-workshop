@@ -8,6 +8,7 @@
 //!   1. the gametype as it is (or with its scripted content cleared, for a fresh start from a stock gametype);
 //!   2. a copy of the scripted content of a "donor" gametype the script already compiles into (exact names and values);
 //!   3. blank, numbered placeholders for whatever the script uses that's missing.
+//!
 //! Every attempt is a real compile check; nothing is saved.
 use crate::re;
 use crate::rvt;
@@ -112,7 +113,7 @@ impl Data {
         }
         while self.len("stats") < need.stats {
             let name = self.push("strings", json!(format!("Stat {}", self.len("stats") + 1)));
-            self.push("stats", json!({"format": "number", "group_by_team": false, "name": name, "sort_order": "descending"}));
+            self.push("stats", json!({"format": "number", "group_by_team": false, "name": name, "sort_order": 1})); // ignored, in any version of ReachVariantTool
         }
         let label = |name: Value| json!({"map_must_have_at_least": 0, "number": 0, "object_type": "none", "requires_assigned_team": false,
                                          "requires_number": false, "requires_object_type": false, "team": "none", "name": name});

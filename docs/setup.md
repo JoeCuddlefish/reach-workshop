@@ -11,7 +11,7 @@ Everything goes inside this folder, so deleting the folder removes it. Only the 
 
 | What | Where it goes | Needed for |
 |---|---|---|
-| [ReachVariantTool v2.3.4-hotreload.2](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.2) | `build\rvt` | Everything with gametypes. The official ReachVariantTool doesn't have the command line this uses. |
+| [ReachVariantTool v2.3.4-hotreload.3](https://github.com/JoeCuddlefish/ReachVariantEditor/releases/tag/v2.3.4-hotreload.3) | `build\rvt` | Everything with gametypes. The official ReachVariantTool doesn't have the command line this uses. |
 | Reach Workshop extension | VS Code | Using it in VS Code |
 | [Halo Map Studio 1.8.0](https://github.com/Sopitive/HaloMapStudio/releases/tag/v1.8.0) | `Halo Map Studio` | Adding objects to maps, object names, map pictures |
 | [rvt-ai-docs](https://github.com/JoeCuddlefish/rvt-ai-docs) | `rvt-ai-docs` | AI looking up script functions without the internet |

@@ -14,6 +14,7 @@
 //!     moves and ReachVariantTool can no longer open the result (MCC tolerates it);
 //!   * when the description contains the title, the second match is inside the description field, so the content header itself shifts
 //!     and the mpvr/mvar block header moves.
+//!
 //! So set_strings() writes the same text to the same places, but by position: the header fields in their own encoding (as read_titles
 //! reads them), and the packed copy in UTF-16BE, located by its exact current contents (title, null, description, null). The rest of
 //! that block's bitstream is shifted within the block, whose size never changes, and the block's checksum is updated when it is in the
@@ -76,8 +77,8 @@ fn header_text(data: &[u8], offset: usize) -> Result<String> {
     }
     let field = &data[offset.min(data.len())..data.len().min(offset + 256)];
     let unit = if is_le(data, offset) { u16::from_le_bytes } else { u16::from_be_bytes };
-    let units: Vec<u16> = field.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
-    let text = String::from_utf16(&units).ok().filter(|_| field.len() % 2 == 0).ok_or("its title or description isn't readable text")?;
+    let units: Vec<u16> = field.as_chunks::<2>().0.iter().map(|c| unit([c[0], c[1]])).collect();
+    let text = String::from_utf16(&units).ok().filter(|_| field.len().is_multiple_of(2)).ok_or("its title or description isn't readable text")?;
     Ok(text.split('\0').next().unwrap_or_default().to_string())
 }
 
@@ -458,21 +459,19 @@ pub fn set_strings(p: &Path, title: Option<&str>, description: Option<&str>) -> 
     if read_titles(&new).ok() != Some((title.to_string(), description.to_string())) {
         bail!("Not changed: the new title or description didn't read back correctly.");
     }
-    if is_gametype(p, l) {
-        if let Some(before) = rvt_settings(p) {
-            let tmp = TempDir::new("mcc-strings-")?;
-            let candidate = tmp.0.join(name(p));
-            fs::write(&candidate, &new).at(&candidate)?;
-            let after = rvt_settings(&candidate).ok_or("Not changed: ReachVariantTool could open the original but not the edited file.")?;
-            let mut wrong = Vec::new();
-            differences(&before, &after, String::new(), &mut wrong);
-            wrong.retain(|d| !TITLE_SETTINGS.iter().any(|t| d.starts_with(t)));
-            if !wrong.is_empty() {
-                wrong.truncate(5);
-                bail!("Not changed: the edit would also have changed {}.", wrong.join(", "));
-            }
-            notes.push("Checked with ReachVariantTool: only the title and description changed.".into());
+    if is_gametype(p, l) && let Some(before) = rvt_settings(p) {
+        let tmp = TempDir::new("mcc-strings-")?;
+        let candidate = tmp.0.join(name(p));
+        fs::write(&candidate, &new).at(&candidate)?;
+        let after = rvt_settings(&candidate).ok_or("Not changed: ReachVariantTool could open the original but not the edited file.")?;
+        let mut wrong = Vec::new();
+        differences(&before, &after, String::new(), &mut wrong);
+        wrong.retain(|d| !TITLE_SETTINGS.iter().any(|t| d.starts_with(t)));
+        if !wrong.is_empty() {
+            wrong.truncate(5);
+            bail!("Not changed: the edit would also have changed {}.", wrong.join(", "));
         }
+        notes.push("Checked with ReachVariantTool: only the title and description changed.".into());
     }
     let backup = backups::backup_files("set_strings", &[p.to_path_buf()])?;
     fs::write(p, new).at(p)?;
@@ -592,7 +591,7 @@ fn plan_alphabetize(folder: &Path, prefix: &str) -> Result<Planned> {
     for (e, plain) in moving {
         let when = local(e.when);
         let dated = format!("{} {} {}", e.base, when.date(), when.clock(""));
-        let new = Some(format!("{}{}", e.base, e.ext)).filter(|_| plain).into_iter().chain([format!("{dated}{}", e.ext)])
+        let new = plain.then(|| format!("{}{}", e.base, e.ext)).into_iter().chain([format!("{dated}{}", e.ext)])
             .chain((2..1000).map(|n| format!("{dated} ({n}){}", e.ext))).find(|c| !taken.contains(&c.to_lowercase())).ok_or("too many files share a title")?;
         taken.insert(new.to_lowercase());
         if new != name(&e.path) {

@@ -3,7 +3,7 @@ use super::{Args, back_up, file_name, find_variant, may_make, merge, new_file_fo
 use crate::config::{self, Kind};
 use crate::rvt::{self, Apply};
 use crate::util::{At, Error, Result, TempDir, chars, copy_file, dumps, first_chars, inside, keys, list, name, path, plain, read_text, resolve, show, some, stem, unix_time, write_text};
-use crate::{backups, bail, hotreload, jsonc, mcc_strings, projects, re, script_fit};
+use crate::{backups, bail, hotreload, jsonc, mcc_strings, old_settings, projects, re, script_fit};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::fs;
@@ -40,6 +40,9 @@ fn settings_of(p: &Path) -> Result<Value> {
 fn hints(report: &Value) -> Vec<&'static str> {
     let text: Vec<String> = list(&report["compile"]["errors"]).iter().map(|e| plain(e.get("message").unwrap_or(e))).collect();
     let mut out = Vec::new();
+    if list(&report["import"]["errors"]).iter().any(|e| plain(e).contains("only understands up to version")) {
+        out.push("The settings are from a newer ReachVariantTool than Reach Workshop has here. Ask the user to run setup.cmd, which gets the newest.");
+    }
     if re!(r"but no (widgets|scripted player traits|Forge labels) are defined|but (only indices up to|the maximum defined index is)").is_match(&text.join(" ")) {
         out.push("The gametype doesn't define the scripted widgets, player traits or Forge labels this script uses. rvt_fit_script adds them (copied from a gametype the script was \
                   written for, given as `donors`, or as blank placeholders) and compiles.");
@@ -291,7 +294,8 @@ pub fn fit_script(a: &Args) -> Result<Value> {
 
 pub fn get_settings(a: &Args) -> Result<Value> {
     let settings = settings_of(&variant(a.need("variant")?)?)?;
-    let settings = match a.texts("sections")?.filter(|s| !s.is_empty()) {
+    let version = settings["format_version"].clone();
+    let mut settings = match a.texts("sections")?.filter(|s| !s.is_empty()) {
         Some(paths) => select(settings, &paths)?,
         None => usual(settings),
     };
@@ -299,8 +303,10 @@ pub fn get_settings(a: &Args) -> Result<Value> {
     if let Some(up) = file.parent() {
         fs::create_dir_all(up).at(up)?;
     }
+    let result = json!({"saved_to": show(resolve(&file)), "sections": sorted_keys(&settings)});
+    settings["format_version"] = version; // a file may be read by a later version
     write_text(&file, &dumps(&settings, 2))?;
-    Ok(json!({"saved_to": show(resolve(&file)), "sections": sorted_keys(&settings)}))
+    Ok(result)
 }
 
 pub fn set_settings(a: &Args) -> Result<Value> {
@@ -414,20 +420,24 @@ pub fn compile(a: &Args) -> Result<Value> {
         if out.is_file() {
             // With the script that made it, if this script's last build did.
             let made_by = file.and_then(|_| backups::last_build(&script, Some(&out)));
-            backup = Some(backups::backup("compile", &[out.clone()], &[], made_by.as_ref())?);
+            backup = Some(backups::backup("compile", std::slice::from_ref(&out), &[], made_by.as_ref())?);
         }
     }
     let r = Apply { settings: settings.into_iter().collect(), script: Some(&script), outputs: if check_only { vec![] } else { vec![out.clone()] }, inline_ifs: a.choice("inline_ifs")? }.to(&p);
-    if !r.as_ref().is_ok_and(|r| r.ok) {
-        if let Some(b) = backup.take() {
-            backups::discard(&b); // nothing was saved over it
-        }
+    if !r.as_ref().is_ok_and(|r| r.ok) && let Some(b) = backup.take() {
+        backups::discard(&b); // nothing was saved over it
     }
     let r = r.map_err(viewed)?;
-    if r.ok && !check_only && file.is_some() {
-        let _ = backups::remember_build(&script, a.filled("settings_file")?.map(path).as_deref(), &out); // the build itself worked
-    }
     let mut result = json!({"path": if check_only { None } else { Some(show(&out)) }, "backup": backup});
+    if r.ok && !check_only {
+        let settings_file = a.filled("settings_file")?.map(path);
+        if let Some(note) = settings_file.as_deref().and_then(old_settings::update) {
+            result["settings_note"] = note.into();
+        }
+        if file.is_some() {
+            let _ = backups::remember_build(&script, settings_file.as_deref(), &out); // the build itself worked
+        }
+    }
     merge(&mut result, view(&r.report));
     if !r.ok {
         if !hints(&r.report).is_empty() {

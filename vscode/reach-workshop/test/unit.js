@@ -371,6 +371,17 @@ async function main() {
       // A list item the file has: just the key.
       assert.deepStrictEqual(plan(file, shown, ["team", "teams", 1, "enabled"], false), { path: ["team", "teams", 1, "enabled"], value: false });
     });
+    await test("the settings form shows a file from before 0.5.1 with the right sort_order names", () => {
+      const { upgrade } = require("../lib/settingsData");
+      const jsonc = require("../lib/jsonc");
+      const old = '{\n  "format_version": 1, // old\n  "script": {\n    "stats": [\n      { "sort_order": "descending" }, // first\n      { "sort_order": "obsolete_2" },\n      { "sort_order": 1 },\n      { "name": 0 },\n    ],\n  },\n}\n';
+      const now = old.replace("1, // old", "2, // old").replace('"descending"', '"ignored"').replace('"obsolete_2"', '"descending"');
+      assert.strictEqual(upgrade(old), now);
+      assert.strictEqual(upgrade(now), now);
+      for (const same of ["", "{}", '{"script": {"stats": [{"sort_order": "descending"}]}}', '{"format_version": 2, "general": {}}', "[]"]) assert.strictEqual(upgrade(same), same);
+      assert.deepStrictEqual(jsonc.parse(upgrade('{"script": {"stats": [{"sort_order": "obsolete_2"}]}}')), { script: { stats: [{ sort_order: "descending" }] }, format_version: 2 });
+      assert.throws(() => upgrade("{not json"));
+    });
     await test("malformed project files give a readable error", () => {
       const f = path.join(tmp, "broken.reach.json");
       fs.writeFileSync(f, '{"script": "x.megalo"}');

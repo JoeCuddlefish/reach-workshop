@@ -68,7 +68,7 @@ pub fn install(variant: &Path, keep_named_copy: bool) -> Result<Value> {
     let folder = config::hot_reload_folder();
     fs::create_dir_all(&folder).at(&folder)?;
     let target = folder.join(".mglo");
-    let backup = backups::backup_existing("hot_reload", &[target.clone()])?;
+    let backup = backups::backup_existing("hot_reload", std::slice::from_ref(&target))?;
     let tmp = folder.join(format!(".mglo-{}.tmp", &random_hex()[..8]));
     fs::write(&tmp, &mglo).at(&tmp)?;
     let mut tries = 0;

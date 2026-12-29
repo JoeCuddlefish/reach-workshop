@@ -36,10 +36,8 @@ pub fn strip(text: &str) -> String {
                 i += 1;
             }
             c => {
-                if matches!(c, '}' | ']') {
-                    if let Some(at) = comma {
-                        out[at] = ' ';
-                    }
+                if matches!(c, '}' | ']') && let Some(at) = comma {
+                    out[at] = ' ';
                 }
                 if !c.is_whitespace() {
                     comma = None;

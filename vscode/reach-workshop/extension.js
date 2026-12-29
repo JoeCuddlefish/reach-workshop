@@ -263,6 +263,9 @@ async function build(app, target, hotReload) {
   const warnings = ((result.compile || {}).warnings || []).length;
   let text = `Built ${path.basename(output)}: ${summary}.`;
   if (warnings) text += ` ${warnings} warning(s) in Problems.`;
+  if (result.settings_note) vscode.window.showInformationMessage(result.settings_note, "Open Settings File").then((choice) => {
+    if (choice) vscode.commands.executeCommand("vscode.open", vscode.Uri.file(project.settings));
+  });
   if (hotReload) {
     const hr = result.hot_reload || {};
     if (hr.error) {

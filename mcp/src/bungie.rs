@@ -25,7 +25,7 @@ pub fn folder() -> Result<PathBuf> {
 }
 
 fn decode(data: &[u8]) -> String {
-    let units = |f: fn([u8; 2]) -> u16| String::from_utf16_lossy(&data[2..].chunks_exact(2).map(|c| f([c[0], c[1]])).collect::<Vec<_>>());
+    let units = |f: fn([u8; 2]) -> u16| String::from_utf16_lossy(&data[2..].as_chunks::<2>().0.iter().map(|c| f([c[0], c[1]])).collect::<Vec<_>>());
     match data {
         [0xFF, 0xFE, ..] => units(u16::from_le_bytes),
         [0xFE, 0xFF, ..] => units(u16::from_be_bytes),
