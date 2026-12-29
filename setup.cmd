@@ -2,9 +2,9 @@
 rem Checks what Reach Workshop needs, gets what is missing, and updates it. Options: --check, --yes
 setlocal
 rem The program that does all of it. The download from GitHub's Releases page has it. These three are filled in by tools\release.py.
-set "VERSION=0.5.1"
-set "URL=https://github.com/JoeCuddlefish/reach-workshop/releases/download/v0.5.1-beta.1/reach-workshop.exe"
-set "SHA=abbca471838e5060b655dafe90ca4af8bfe8a72083465a68b23ced6a19def316"
+set "VERSION=0.5.2"
+set "URL=https://github.com/JoeCuddlefish/reach-workshop/releases/download/v0.5.2-beta.1/reach-workshop.exe"
+set "SHA=0600932cb712cd1aec45a1e62443b6cb253097698dd8780adb6c13042436beac"
 set "EXE=%~dp0build\reach-workshop.exe"
 "%EXE%" --is %VERSION% >nul 2>nul && goto run
 echo Reach Workshop's program is not here yet.

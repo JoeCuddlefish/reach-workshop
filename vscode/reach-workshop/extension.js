@@ -1485,13 +1485,24 @@ function activate(context) {
     const current = context.extension.packageJSON.version;
     const found = await updates.due(context.globalState, current, opts);
     if (!found) return;
+    if (updates.installed(context.extension, found.name)) {
+      const reload = await vscode.window.showInformationMessage(`Reach Workshop ${found.name} is installed. Reload VS Code to use it.`, "Reload");
+      if (reload) await vscode.commands.executeCommand("workbench.action.reloadWindow");
+      return;
+    }
     const folder = app.toolsFolder();
     const setup = folder && fs.existsSync(path.join(folder, "setup.cmd"));
     const pick = await vscode.window.showInformationMessage(`Reach Workshop ${found.name} is out. You have ${current}.`, ...(setup ? ["Update"] : []), "What's New");
     if (pick === "What's New") await vscode.env.openExternal(vscode.Uri.parse(found.url));
     if (pick === "Update") app.runSetup("Update Reach Workshop");
   };
-  if (context.extensionMode !== vscode.ExtensionMode.Test) setTimeout(() => checkForUpdate().catch((e) => app.log.info(`Checking for a new version: ${errorText(e)}`)), 5000);
+  if (context.extensionMode !== vscode.ExtensionMode.Test) {
+    const check = () => checkForUpdate().catch((e) => app.log.info(`Checking for a new version: ${errorText(e)}`));
+    setTimeout(check, 5000);
+    // For a VS Code that stays open for days. It asks GitHub once a day, however often this runs.
+    const hourly = setInterval(check, 60 * 60 * 1000);
+    context.subscriptions.push({ dispose: () => clearInterval(hourly) });
+  }
 
   updateStatusBar(app);
   if (app.toolsFolder()) {

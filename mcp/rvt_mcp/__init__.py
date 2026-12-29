@@ -1,4 +1,4 @@
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 """Reach Workshop's tools for Python scripts of your own: tools.py calls them, mapfile.py helps turn pieces on a map. Reach Workshop itself
 doesn't use Python; the tools are in mcp/src.
 

@@ -1,6 +1,6 @@
 [package]
 name = "reach-workshop"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 description = "Reach Workshop's tools: an MCP server for Halo: Reach gametypes and maps, and its setup"
 license-file = "../LICENSE.md"

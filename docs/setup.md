@@ -95,7 +95,7 @@ Set these as environment variables if the defaults don't suit you.
 
 ## Updating
 
-VS Code tells you once when there's a new version: click **Update**. Or double-click `setup.cmd`. Then press Enter when it offers the new version. It downloads the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases),
+When there's a new version, VS Code tells you once a day until you have it: click **Update**. Or double-click `setup.cmd`. Then press Enter when it offers the new version. It downloads the [latest release](https://github.com/JoeCuddlefish/reach-workshop/releases),
 replaces Reach Workshop's own files, and updates the VS Code extension and the script reference. Then reload VS Code and start a new AI chat.
 
 - Your gametypes, scripts, `workspace` and `backups` stay as they are. Files it replaces are copied to `backups` first, in case you had changed one.

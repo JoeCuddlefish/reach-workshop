@@ -492,7 +492,7 @@ async function main() {
       }
     });
 
-    await test("new versions: the newest release counts, once a day, and each version is told once", async () => {
+    await test("new versions: the newest release counts, and it's told once a day until you have it", async () => {
       const state = new Map();
       state.update = async (k, v) => void state.set(k, v);
       const get0 = state.get.bind(state);
@@ -500,20 +500,33 @@ async function main() {
       let tags = ["v0.4.2-beta.1", "v0.10.0-beta.1", "v0.9.9", "notes"];
       let asked = 0;
       const get = async () => (asked++, { ok: true, json: async () => tags.map((tag_name) => ({ tag_name })) });
-      const t0 = Date.now();
-      const found = await updates.due(state, "0.4.3", { get, now: t0 });
+      const at = (day, hour) => new Date(2027, 0, day, hour).getTime();
+      const found = await updates.due(state, "0.4.3", { get, now: at(1, 9) });
       assert.strictEqual(found.name, "0.10.0");
       assert.ok(found.url.endsWith("/reach-workshop/releases/tag/v0.10.0-beta.1"), found.url);
-      assert.strictEqual(await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY / 2 }), null);
+      assert.strictEqual(await updates.due(state, "0.4.3", { get, now: at(1, 23) }), null);
       assert.strictEqual(asked, 1, "asked twice in a day");
-      assert.strictEqual(await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY * 2 }), null, "told twice");
+      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: at(2, 8) })).name, "0.10.0", "not told again the next day");
+      assert.strictEqual(await updates.due(state, "0.4.3", { get, now: at(2, 9) }), null, "told twice in a day");
+      assert.strictEqual(await updates.due(state, "0.10.0", { get, now: at(3, 9) }), null, "told after updating");
       tags = ["v0.11.0-beta.1"];
-      assert.strictEqual(await updates.due(state, "0.11.0", { get, now: t0 + updates.DAY * 4 }), null, "told about the version it is");
-      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY * 6 })).name, "0.11.0");
+      assert.strictEqual(await updates.due(state, "0.11.0", { get, now: at(4, 9) }), null, "told about the version it is");
+      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: at(5, 9) })).name, "0.11.0");
       const offline = async () => { throw new Error("offline"); };
-      await assert.rejects(updates.due(state, "0.4.3", { get: offline, now: t0 + updates.DAY * 8 }), /offline/);
+      await assert.rejects(updates.due(state, "0.4.3", { get: offline, now: at(6, 9) }), /offline/);
       tags = ["v0.12.0"];
-      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: t0 + updates.DAY * 8 + 1 })).name, "0.12.0", "a failed check counted as today's");
+      assert.strictEqual((await updates.due(state, "0.4.3", { get, now: at(6, 10) })).name, "0.12.0", "a failed check counted as today's");
+    });
+    await test("new versions: one that's installed but not in use yet needs a reload, not an update", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reach-extensions-"));
+      try {
+        for (const v of ["0.5.0", "0.5.1"]) fs.mkdirSync(path.join(dir, `joecuddlefish.reach-workshop-${v}`));
+        const running = { id: "JoeCuddlefish.reach-workshop", extensionPath: path.join(dir, "joecuddlefish.reach-workshop-0.5.0") };
+        assert.strictEqual(updates.installed(running, "0.5.1"), true);
+        assert.strictEqual(updates.installed(running, "0.5.10"), false);
+      } finally {
+        fs.rmSync(dir, { recursive: true });
+      }
     });
     await test("F5 and Ctrl+Shift+B work from the sidebar too, not only with the cursor in the script", () => {
       const { keybindings } = require("../package.json").contributes;

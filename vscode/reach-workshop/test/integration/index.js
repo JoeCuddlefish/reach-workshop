@@ -112,7 +112,7 @@ async function run() {
     fs.unlinkSync(file);
   });
 
-  await test("tells you once when a new version is out, and not when that's turned off", async () => {
+  await test("tells you once a day when a new version is out, and not when that's turned off", async () => {
     const w = vscode.window, original = w.showInformationMessage, settings = vscode.workspace.getConfiguration("reachWorkshop");
     const said = [];
     const day = 24 * 60 * 60 * 1000;
@@ -128,8 +128,8 @@ async function run() {
       await api.checkForUpdate({ get });
       await api.checkForUpdate({ get, now: Date.now() + 2 * day });
       assert.strictEqual(asked, 2);
-      assert.strictEqual(said.length, 1, JSON.stringify(said));
-      assert.ok(/99\.0\.0 is out/.test(said[0][0]) && said[0].includes("Update") && said[0].includes("What's New"), JSON.stringify(said));
+      assert.strictEqual(said.length, 2, JSON.stringify(said));
+      for (const s of said) assert.ok(/99\.0\.0 is out/.test(s[0]) && s.includes("Update") && s.includes("What's New"), JSON.stringify(said));
     } finally {
       w.showInformationMessage = original;
     }

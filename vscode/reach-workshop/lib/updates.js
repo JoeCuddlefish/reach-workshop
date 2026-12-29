@@ -1,11 +1,12 @@
 // Finds out when a newer Reach Workshop is on GitHub. It only reads the public list of releases, at most once a day.
 "use strict";
 
+const fs = require("fs");
+const path = require("path");
+
 const REPO = "JoeCuddlefish/reach-workshop";
 const RELEASES = `https://api.github.com/repos/${REPO}/releases?per_page=20`;
-const DAY = 24 * 60 * 60 * 1000;
 const CHECKED = "reachWorkshop.updateChecked";
-const TOLD = "reachWorkshop.updateTold";
 
 /** [1, 2, 3] from "v1.2.3-beta.1" or "1.2.3"; null if there isn't one. */
 function versionIn(text) {
@@ -26,14 +27,21 @@ async function newest(get = fetch) {
   return found.sort((a, b) => compare(b.version, a.version))[0] || null;
 }
 
-/** The newer release to tell someone about, or null: once per version. `state` is the extension's globalState. */
+/**
+ * The newer release to tell someone about, or null: every day until they have it. `state` is the extension's globalState.
+ * It goes by the date, not by 24 hours: someone who starts VS Code a bit earlier than yesterday would miss a day.
+ */
 async function due(state, current, { get, now = Date.now() } = {}) {
-  if (Math.abs(now - state.get(CHECKED, 0)) < DAY) return null;
+  if (new Date(now).toDateString() === new Date(state.get(CHECKED, 0)).toDateString()) return null;
   const found = await newest(get);
   await state.update(CHECKED, now);
-  if (!found || compare(found.version, versionIn(current)) <= 0 || state.get(TOLD) === found.name) return null;
-  await state.update(TOLD, found.name);
-  return found;
+  return found && compare(found.version, versionIn(current)) > 0 ? found : null;
 }
 
-module.exports = { due, newest, versionIn, compare, DAY };
+/** Whether VS Code already has this version of the extension and only needs a reload. Each version has its own folder next to the running one's. */
+function installed(extension, name) {
+  const folder = `${extension.id}-${name}`.toLowerCase();
+  return fs.readdirSync(path.dirname(extension.extensionPath)).some((f) => f.toLowerCase() === folder);
+}
+
+module.exports = { due, installed, newest, versionIn, compare };
